@@ -1,0 +1,59 @@
+But for learning? Too complex!
+ 
+Concrete Recommendation for Your Project
+All Services: JOOQ Only``` 
+Film Service (8081)
+  └─ JOOQ → Sakila (film, actor, category tables)
+
+Rental Service (8082)
+  └─ JOOQ → Sakila (rental, inventory tables)
+
+Customer Service (8083)
+  └─ JOOQ → Sakila (customer, address tables)
+
+Notification Service (8084)
+  └─ JOOQ → Own table (notification_log)
+     OR just in-memory logging (no DB)
+	 
+AI Assistant
+Microservices Learning Project Design Great choice of technologies for learning! 
+Here's a practical project design using Spring Boot, RabbitMQ, REST APIs, MariaDB, 
+and JOOQ with the Sakila database. 
+
+Project Overview: Movie Rental System Perfect fit since you want to use the Sakila database 
+(it's literally a DVD rental database). You'll build a distributed system where different 
+microservices handle different business domains. ️ Microservices Architecture
+
+Film Service (Port: 8081) Responsibility: Manage films, actors, categories 
+Database:MariaDB (Sakila tables: film, actor, film_actor, category) 
+JOOQ: Type-safe queries for complex film searches 
+REST Endpoints: 
+GET /api/films - List films with pagination 
+GET /api/films/{id} - Film details with actors 
+GET /api/films/search?title=... - Search films 
+GET /api/actors/{id}/films - Films by actor
+
+Rental Service (Port: 8082) Responsibility: Handle rentals and returns Database: 
+MariaDB (Sakila tables: rental, inventory) 
+REST Endpoints: 
+POST /api/rentals - Create new rental 
+PUT /api/rentals/{id}/return - Process return 
+GET /api/rentals/customer/{customerId} - Customer rental history 
+RabbitMQ Publisher: Sends events when rentals occur
+
+Customer Service (Port: 8083) Responsibility: Manage customers and their data 
+Database: MariaDB (Sakila tables: customer, address, city, country) 
+REST Endpoints: 
+GET /api/customers/{id} - Customer details 
+POST /api/customers - Register new customer 
+GET /api/customers/{id}/active-rentals - Current rentals
+
+Notification Service (Port: 8084) Responsibility: Handle notifications (email, logs) 
+Database: Optional - own table for notification logs RabbitMQ Consumer: Listens to rental events 
+Functionality: Logs rental activities Simulates email notifications (console output initially) 
+Tracks overdue rentals
+
+API Gateway (Port: 8080) - Optional for start Responsibility: Single entry point Technology: 
+Spring Cloud Gateway Routes: Forwards requests to appropriate services RabbitMQ Event Flow``` 
+Rental Service → RabbitMQ → Notification Service ↓ Customer Service (optional listener for stats)
+
