@@ -149,8 +149,6 @@ class FilmServiceTest {
         verify(filmRepository).findByIdWithActors(filmId);
     }
 
-    // ========== findAll Tests ==========
-
     @Test
     void findAll_WithValidParameters_ReturnsPagedResponse() {
         // Arrange
@@ -162,8 +160,6 @@ class FilmServiceTest {
                 new FilmDTO(2L, "Film 2", "Description 2", 2007, 90, new BigDecimal("2.99"), "PG-13")
         );
 
-        when(paginationConfig.getMinPageSize()).thenReturn(1);
-        when(paginationConfig.getMaxPageSize()).thenReturn(100);
         when(filmRepository.findAll(0, 20, pageable.getSort())).thenReturn(films);
         when(filmRepository.count()).thenReturn(totalCount);
 
@@ -187,8 +183,6 @@ class FilmServiceTest {
         Pageable pageable = PageRequest.of(50, 20, Sort.by("filmId").ascending());
         long totalCount = 100L;
 
-        when(paginationConfig.getMinPageSize()).thenReturn(1);
-        when(paginationConfig.getMaxPageSize()).thenReturn(100);
         when(filmRepository.findAll(1000, 20, pageable.getSort())).thenReturn(List.of());
         when(filmRepository.count()).thenReturn(totalCount);
 
@@ -200,48 +194,6 @@ class FilmServiceTest {
         assertTrue(result.data().isEmpty());
         assertEquals(totalCount, result.pagination().total());
     }
-    @Test
-    void findAll_WithSizeBelowMin_ThrowsIllegalArgumentException() {
-        // Arrange
-        Pageable pageable = mock(Pageable.class);
-        when(pageable.getPageNumber()).thenReturn(0);
-        when(pageable.getPageSize()).thenReturn(0);  // Invalid size
-
-        when(paginationConfig.getMinPageSize()).thenReturn(1);
-        // Removed: when(paginationConfig.getMaxPageSize()).thenReturn(100);
-        // This stubbing is unnecessary because the validation fails before reaching maxPageSize check
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> filmService.findAll(pageable)
-        );
-
-        assertTrue(exception.getMessage().contains("Size must be at least"));
-        verify(filmRepository, never()).findAll(anyInt(), anyInt(), any(Sort.class));
-    }
-
-    @Test
-    void findAll_WithSizeAboveMax_ThrowsIllegalArgumentException() {
-        // Arrange
-        Pageable pageable = mock(Pageable.class);
-        when(pageable.getPageNumber()).thenReturn(0);
-        when(pageable.getPageSize()).thenReturn(200);  // Size above max
-
-        when(paginationConfig.getMinPageSize()).thenReturn(1);
-        when(paginationConfig.getMaxPageSize()).thenReturn(100);
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> filmService.findAll(pageable)
-        );
-
-        assertTrue(exception.getMessage().contains("Size must not exceed"));
-        verify(filmRepository, never()).findAll(anyInt(), anyInt(), any(Sort.class));
-    }
-
-    // ========== searchByTitle Tests ==========
 
     @Test
     void searchByTitle_WithValidTitle_ReturnsFilms() {
@@ -350,8 +302,6 @@ class FilmServiceTest {
                 new FilmDTO(23L, "Film 23", "Description 23", 2008, 95, new BigDecimal("4.99"), "R")
         );
 
-        when(paginationConfig.getMinPageSize()).thenReturn(1);
-        when(paginationConfig.getMaxPageSize()).thenReturn(100);
         when(filmRepository.findAll(expectedOffset, expectedLimit, pageable.getSort()))
                 .thenReturn(films);
         when(filmRepository.count()).thenReturn(totalCount);

@@ -222,33 +222,28 @@ class FilmControllerTest {
 
     @Test
     void getAllFilms_WithInvalidPage_ReturnsBadRequest() throws Exception {
-        // Arrange
-        when(filmService.findAll(any(Pageable.class)))
-                .thenThrow(new IllegalArgumentException("Page must be greater than 0"));
-
         // Act & Assert
         mockMvc.perform(get("/api/films")
-                        .param("page", "0"))
-                .andExpect(status().isBadRequest());
+                        .param("page", "0")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Page must be at least 1"));
 
-        verify(filmService).findAll(any(Pageable.class));
+        // Verify service was never touched
+        verifyNoInteractions(filmService);
     }
 
     @Test
     void getAllFilms_WithInvalidSize_ReturnsBadRequest() throws Exception {
-        // Arrange
-        when(filmService.findAll(any(Pageable.class)))
-                .thenThrow(new IllegalArgumentException("Size must be at least 1"));
-
         // Act & Assert
         mockMvc.perform(get("/api/films")
                         .param("size", "0"))
                 .andExpect(status().isBadRequest());
 
-        verify(filmService).findAll(any(Pageable.class));
+        // Verify service was never touched
+        verifyNoInteractions(filmService);
     }
 
-    // ========== GET /api/films/search Tests ==========
 
     @Test
     void searchFilms_WithValidTitle_ReturnsFilms() throws Exception {
