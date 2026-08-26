@@ -177,6 +177,13 @@ Once the service is running, explore and test the endpoints via Swagger UI:
 
 ---
 
+## 🧪 API Testing
+
+You can test the endpoints using:
+* **cURL**: Using the command-line examples listed above.
+* **Swagger UI**: Interactive UI at [http://localhost:8081/swagger-ui.html](http://localhost:8081/swagger-ui.html).
+* **Postman**: Send HTTP requests directly to `http://localhost:8081/api/...` (e.g., `GET http://localhost:8081/api/films?page=1&size=10`).
+
 ## 🛠️ How to Run & Test
 
 ```bash
