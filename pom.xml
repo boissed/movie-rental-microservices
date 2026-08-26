@@ -16,7 +16,8 @@
 
   <modules>
     <module>film-service</module>
-  </modules>
+    <module>rental-service</module>
+    </modules>
 
   <dependencies>
     <dependency>
