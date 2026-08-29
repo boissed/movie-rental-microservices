@@ -1,6 +1,5 @@
 package com.example.filmservice.service;
 
-import com.example.filmservice.config.PaginationConfig;
 import com.example.filmservice.dto.FilmDTO;
 import com.example.filmservice.dto.FilmWithActorsDTO;
 import com.example.filmservice.dto.PagedResponse;
