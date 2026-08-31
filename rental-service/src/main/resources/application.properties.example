@@ -1,0 +1,24 @@
+server.port=8082
+
+spring.application.name=rental-service
+
+spring.datasource.url=jdbc:mariadb://localhost:3306/sakila
+spring.datasource.username=your_username
+spring.datasource.password=your_password
+spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
+
+# RabbitMQ Configuration
+spring.rabbitmq.host=localhost
+spring.rabbitmq.port=5672
+spring.rabbitmq.username=guest
+spring.rabbitmq.password=guest
+
+# Pagination configuration
+app.pagination.min-page-size=1
+app.pagination.max-page-size=100
+app.pagination.default-page-size=20
+
+# RabbitMQ Exchange and Queue names
+app.rabbitmq.exchange=rental-events
+app.rabbitmq.routing-key.rental-created=rental.created
+app.rabbitmq.routing-key.rental-returned=rental.returned

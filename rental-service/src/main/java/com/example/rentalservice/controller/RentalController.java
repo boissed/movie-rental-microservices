@@ -1,0 +1,48 @@
+package com.example.rentalservice.controller;
+
+import com.example.rentalservice.dto.RentalRequestDto;
+import com.example.rentalservice.dto.RentalResponseDto;
+import com.example.rentalservice.event.RentalReturnEventDto;
+import com.example.rentalservice.service.RentalService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/rentals")
+@RequiredArgsConstructor
+public class RentalController {
+
+    private final RentalService rentalService;
+
+    /**
+     * POST /api/rentals - Create new rental
+     */
+    @PostMapping
+    public ResponseEntity<RentalResponseDto> createRental(@Valid @RequestBody RentalRequestDto requestDto) {
+        RentalResponseDto createdRental = rentalService.createRental(requestDto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(createdRental);
+    }
+
+    /**
+     * PUT /api/rentals/{id}/return - Process return
+     */
+    @PutMapping("/{id}/return")
+    public ResponseEntity<RentalReturnEventDto> processReturn(@PathVariable("id") Integer rentalId) {
+        RentalReturnEventDto returnEvent = rentalService.processReturn(rentalId);
+        return ResponseEntity.ok(returnEvent);
+    }
+
+    /**
+     * GET /api/rentals/customer/{customerId} - Customer rental history
+     */
+    @GetMapping("/customer/{customerId}")
+    public ResponseEntity<List<RentalResponseDto>> getCustomerRentalHistory(@PathVariable("customerId") Long customerId) {
+        List<RentalResponseDto> history = rentalService.getCustomerRentalHistory(customerId);
+        return ResponseEntity.ok(history);
+    }
+}
