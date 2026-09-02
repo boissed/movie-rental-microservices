@@ -1,11 +1,13 @@
 package com.example.rentalservice.controller;
 
+import com.example.rentalservice.dto.PagedResponse;
 import com.example.rentalservice.dto.RentalRequestDto;
 import com.example.rentalservice.dto.RentalResponseDto;
 import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.service.RentalService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -38,11 +40,13 @@ public class RentalController {
     }
 
     /**
-     * GET /api/rentals/customer/{customerId} - Customer rental history
+     * GET /api/rentals/customer/{customerId} - Customer rental history with pagination
      */
     @GetMapping("/customer/{customerId}")
-    public ResponseEntity<List<RentalResponseDto>> getCustomerRentalHistory(@PathVariable("customerId") Long customerId) {
-        List<RentalResponseDto> history = rentalService.getCustomerRentalHistory(customerId);
+    public ResponseEntity<PagedResponse<RentalResponseDto>> getCustomerRentalHistory(
+            @PathVariable("customerId") Long customerId,
+            Pageable pageable) {
+        PagedResponse<RentalResponseDto> history = rentalService.getCustomerRentalHistory(customerId, pageable);
         return ResponseEntity.ok(history);
     }
 }

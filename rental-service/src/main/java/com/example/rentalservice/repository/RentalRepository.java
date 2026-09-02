@@ -1,11 +1,15 @@
 package com.example.rentalservice.repository;
 
+import com.example.rentalservice.dto.RentalResponseDto;
 import com.example.rentalservice.jooq.tables.records.RentalRecord;
 import org.jooq.DSLContext;
+import org.jooq.SortField;
 import org.jooq.types.UInteger;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -71,12 +75,57 @@ public class RentalRepository {
     }
 
     /**
-     * Finds all rentals for a specific customer, ordered by rental_date descending.
+     * Fetches paginated rental history DTOs for a specific customer with sorting.
      */
-    public List<RentalRecord> findByCustomerId(UInteger customerId) {
+    public List<RentalResponseDto> getCustomerRentalHistory(UInteger customerId, int offset, int limit, Sort sort) {
         return dsl.selectFrom(RENTAL)
                 .where(RENTAL.CUSTOMER_ID.eq(customerId))
-                .orderBy(RENTAL.RENTAL_DATE.desc())
-                .fetch();
+                .orderBy(convertSortToJooq(sort))
+                .limit(limit)
+                .offset(offset)
+                .fetchInto(RentalResponseDto.class);
+    }
+
+    /**
+     * Counts total rental records for a specific customer.
+     */
+    public long countByCustomerId(UInteger customerId) {
+        return dsl.selectCount()
+                .from(RENTAL)
+                .where(RENTAL.CUSTOMER_ID.eq(customerId))
+                .fetchSingle()
+                .value1();
+    }
+
+    /**
+     * Converts Spring Data Sort to jOOQ SortFields.
+     */
+    private List<SortField<?>> convertSortToJooq(Sort sort) {
+        List<SortField<?>> sortFields = new ArrayList<>();
+
+        if (sort.isUnsorted()) {
+            sortFields.add(RENTAL.RENTAL_DATE.desc());
+            sortFields.add(RENTAL.RENTAL_ID.desc());
+            return sortFields;
+        }
+
+        for (Sort.Order order : sort) {
+            var field = switch (order.getProperty().toLowerCase()) {
+                case "rentalid", "rental_id" -> RENTAL.RENTAL_ID;
+                case "rentaldate", "rental_date" -> RENTAL.RENTAL_DATE;
+                case "returndate", "return_date" -> RENTAL.RETURN_DATE;
+                case "inventoryid", "inventory_id" -> RENTAL.INVENTORY_ID;
+                case "customerid", "customer_id" -> RENTAL.CUSTOMER_ID;
+                case "staffid", "staff_id" -> RENTAL.STAFF_ID;
+                default -> throw new IllegalArgumentException(
+                        "Invalid sort property: " + order.getProperty() +
+                                ". Allowed: rentalId, rentalDate, returnDate, inventoryId, customerId, staffId"
+                );
+            };
+
+            sortFields.add(order.isAscending() ? field.asc() : field.desc());
+        }
+
+        return sortFields;
     }
 }

@@ -1,15 +1,14 @@
 package com.example.rentalservice.config;
 
+import org.jspecify.annotations.NonNull;
 import org.springframework.core.MethodParameter;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
-import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
-public class ValidatingPageableResolver implements HandlerMethodArgumentResolver {
+public class ValidatingPageableResolver extends PageableHandlerMethodArgumentResolver {
 
     private final PaginationConfig paginationConfig;
 
@@ -18,83 +17,49 @@ public class ValidatingPageableResolver implements HandlerMethodArgumentResolver
     }
 
     @Override
-    public boolean supportsParameter(MethodParameter parameter) {
-        return Pageable.class.equals(parameter.getParameterType());
-    }
+    public Pageable resolveArgument(@NonNull MethodParameter methodParameter,
+                                    ModelAndViewContainer mavContainer,
+                                    NativeWebRequest webRequest,
+                                    WebDataBinderFactory binderFactory) {
 
-    @Override
-    public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
-                                  NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
-        String pageParam = webRequest.getParameter("page");
-        String sizeParam = webRequest.getParameter("size");
-        String sortParam = webRequest.getParameter("sort");
-
-        // Parse page (1-based from user, convert to 0-based for Spring)
-        int page = parsePageNumber(pageParam);
-
-        // Parse size with validation
-        int size = parseAndValidateSize(sizeParam);
-
-        // Parse sort
-        Sort sort = parseSort(sortParam);
-
-        return PageRequest.of(page, size, sort);
-    }
-
-    private int parsePageNumber(String pageParam) {
-        if (pageParam == null || pageParam.trim().isEmpty()) {
-            return 0;  // Default to first page (0-based)
-        }
-
-        try {
-            int page = Integer.parseInt(pageParam);
-            if (page < 1) {
-                throw new IllegalArgumentException("Page number must be at least 1");
-            }
-            return page - 1;  // Convert to 0-based
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Invalid page number: " + pageParam);
-        }
-    }
-
-    private int parseAndValidateSize(String sizeParam) {
-        int size = paginationConfig.getDefaultPageSize();
-
-        if (sizeParam != null && !sizeParam.trim().isEmpty()) {
+        // Validate page parameter if present
+        String pageParam = webRequest.getParameter(getPageParameterName());
+        if (pageParam != null) {
             try {
-                size = Integer.parseInt(sizeParam);
+                int requestedPage = Integer.parseInt(pageParam);
+
+                // With oneIndexedParameters=true, page must be >= 1
+                if (requestedPage < 1) {
+                    throw new IllegalArgumentException("Page must be at least 1");
+                }
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("Invalid page size: " + sizeParam);
+                throw new IllegalArgumentException("Page must be a valid number");
             }
         }
 
-        // Validate against min/max
-        if (size < paginationConfig.getMinPageSize()) {
-            throw new IllegalArgumentException(
-                    "Size must be at least " + paginationConfig.getMinPageSize());
-        }
-        if (size > paginationConfig.getMaxPageSize()) {
-            throw new IllegalArgumentException(
-                    "Size must not exceed " + paginationConfig.getMaxPageSize());
-        }
+        // Validate size parameter if present
+        String sizeParam = webRequest.getParameter(getSizeParameterName());
+        if (sizeParam != null) {
+            try {
+                int requestedSize = Integer.parseInt(sizeParam);
 
-        return size;
-    }
+                if (requestedSize < paginationConfig.getMinPageSize()) {
+                    throw new IllegalArgumentException(
+                            String.format("Size must be at least %d", paginationConfig.getMinPageSize())
+                    );
+                }
 
-    private Sort parseSort(String sortParam) {
-        if (sortParam == null || sortParam.trim().isEmpty()) {
-            return Sort.unsorted();
-        }
-
-        String[] parts = sortParam.split(",");
-        String property = parts[0].trim();
-        Sort.Direction direction = Sort.Direction.ASC;
-
-        if (parts.length > 1) {
-            String directionStr = parts[1].trim().toUpperCase();
-            direction = directionStr.equals("DESC") ? Sort.Direction.DESC : Sort.Direction.ASC;
+                if (requestedSize > paginationConfig.getMaxPageSize()) {
+                    throw new IllegalArgumentException(
+                            String.format("Size must not exceed %d", paginationConfig.getMaxPageSize())
+                    );
+                }
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Size must be a valid number");
+            }
         }
 
-        return Sort.by(direction, property);
+        // If validation passes, let Spring resolve normally
+        return super.resolveArgument(methodParameter, mavContainer, webRequest, binderFactory);
     }
 }
