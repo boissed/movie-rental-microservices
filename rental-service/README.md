@@ -11,6 +11,7 @@ Responsible for handling rental transactions, processing film returns, managing 
 - **jOOQ** (Type-safe SQL queries against MariaDB Sakila database)
 - **MariaDB** (`rental`, `inventory` tables)
 - **RabbitMQ** (AMQP for asynchronous event-driven messaging)
+- **SpringDoc OpenAPI / Swagger UI**
 - **Lombok**
 - **Jakarta Validation**
 
@@ -80,6 +81,16 @@ app.pagination.max-page-size=100
 app.pagination.default-page-size=20
 ```
 ---
+
+## API Documentation (Swagger UI)
+
+Interactive OpenAPI / Swagger documentation is available when the service is running:
+
+- **Swagger UI:** [http://localhost:8082/swagger-ui.html](http://localhost:8082/swagger-ui.html)
+- **OpenAPI JSON Docs:** [http://localhost:8082/v3/api-docs](http://localhost:8082/v3/api-docs)
+
+> **Tip for Sorting in Swagger UI:** When using the `sort` field on paginated endpoints, provide the property and direction combined in a single entry (e.g., `rentalDate,desc` or `rentalId,asc`).
+
 
 ## REST Endpoints
 

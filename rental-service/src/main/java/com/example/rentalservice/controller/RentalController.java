@@ -7,12 +7,11 @@ import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.service.RentalService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/rentals")
@@ -45,7 +44,7 @@ public class RentalController {
     @GetMapping("/customer/{customerId}")
     public ResponseEntity<PagedResponse<RentalResponseDto>> getCustomerRentalHistory(
             @PathVariable("customerId") Long customerId,
-            Pageable pageable) {
+            @ParameterObject Pageable pageable) {
         PagedResponse<RentalResponseDto> history = rentalService.getCustomerRentalHistory(customerId, pageable);
         return ResponseEntity.ok(history);
     }
