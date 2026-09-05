@@ -27,14 +27,14 @@ public class RentalRepository {
     /**
      * Inserts a new rental record and returns the created record with generated ID and rental_date.
      */
-    public RentalRecord createRental(UInteger inventoryId, UInteger customerId, UInteger staffId, LocalDateTime rentalDate) {
+    public RentalResponseDto createRental(UInteger inventoryId, UInteger customerId, UInteger staffId, LocalDateTime rentalDate) {
         return dsl.insertInto(RENTAL)
                 .set(RENTAL.INVENTORY_ID, inventoryId)
                 .set(RENTAL.CUSTOMER_ID, customerId)
                 .set(RENTAL.STAFF_ID, staffId)
                 .set(RENTAL.RENTAL_DATE, rentalDate)
                 .returning()
-                .fetchOne();
+                .fetchOneInto(RentalResponseDto.class);
     }
 
     /**

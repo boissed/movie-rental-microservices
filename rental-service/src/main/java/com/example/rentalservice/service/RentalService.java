@@ -8,7 +8,6 @@ import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.exception.InventoryNotAvailableException;
 import com.example.rentalservice.exception.RentalNotFoundException;
 import com.example.rentalservice.jooq.tables.records.RentalRecord;
-import com.example.rentalservice.mapper.RentalMapper;
 import com.example.rentalservice.event.RentalEventPublisher;
 import com.example.rentalservice.repository.RentalRepository;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +27,6 @@ import java.util.List;
 public class RentalService {
 
     private final RentalRepository rentalRepository;
-    private final RentalMapper rentalMapper;
     private final RentalEventPublisher eventPublisher;
 
     @Transactional
@@ -45,16 +43,13 @@ public class RentalService {
             throw new InventoryNotAvailableException("Inventory item with ID " + requestDto.inventoryId() + " is currently rented out.");
         }
 
-        // 2. Insert rental record
+        // 2. Insert rental record and map directly to DTO
         LocalDateTime rentalDate = LocalDateTime.now();
-        RentalRecord createdRecord = rentalRepository.createRental(inventoryId, customerId, staffId, rentalDate);
+        RentalResponseDto responseDto = rentalRepository.createRental(inventoryId, customerId, staffId, rentalDate);
 
-        // 3. Map to DTO
-        RentalResponseDto responseDto = rentalMapper.toDto(createdRecord);
-
-        // 4. Publish rental created event
+        // 3. Publish rental created event
         RentalEventDto event = RentalEventDto.builder()
-                .rentalId(createdRecord.getRentalId())
+                .rentalId(responseDto.rentalId())
                 .customerId(requestDto.customerId())
                 .inventoryId(requestDto.inventoryId())
                 .rentalDate(rentalDate)
@@ -133,5 +128,3 @@ public class RentalService {
         );
     }
 }
-
-
