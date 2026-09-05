@@ -1,0 +1,224 @@
+package com.example.rentalservice.controller;
+
+import com.example.rentalservice.dto.PagedResponse;
+import com.example.rentalservice.dto.RentalRequestDto;
+import com.example.rentalservice.dto.RentalResponseDto;
+import com.example.rentalservice.event.RentalReturnEventDto;
+import com.example.rentalservice.exception.InventoryNotAvailableException;
+import com.example.rentalservice.exception.RentalNotFoundException;
+import com.example.rentalservice.service.RentalService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(RentalController.class)
+class RentalControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private RentalService rentalService;
+
+    // ==========================================
+    // POST /api/rentals Tests
+    // ==========================================
+
+    @Test
+    void createRental_WithValidRequest_ReturnsCreated() throws Exception {
+        // Arrange
+        RentalRequestDto requestDto = new RentalRequestDto(1L, 1L, 1L);
+        RentalResponseDto responseDto = new RentalResponseDto(
+                100,
+                LocalDateTime.of(2026, 1, 15, 10, 0),
+                1L,
+                1L,
+                null,
+                1L
+        );
+
+        when(rentalService.createRental(any(RentalRequestDto.class))).thenReturn(responseDto);
+
+        // Act & Assert
+        mockMvc.perform(post("/api/rentals")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestDto)))
+                .andExpect(status().isCreated())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.rentalId").value(100))
+                .andExpect(jsonPath("$.customerId").value(1))
+                .andExpect(jsonPath("$.inventoryId").value(1))
+                .andExpect(jsonPath("$.staffId").value(1))
+                .andExpect(jsonPath("$.returnDate").doesNotExist());
+
+        verify(rentalService).createRental(any(RentalRequestDto.class));
+    }
+
+    @Test
+    void createRental_WhenInventoryNotAvailable_ReturnsConflictOrBadRequest() throws Exception {
+        // Arrange
+        RentalRequestDto requestDto = new RentalRequestDto(1L, 1L, 1L);
+        when(rentalService.createRental(any(RentalRequestDto.class)))
+                .thenThrow(new InventoryNotAvailableException("Inventory item with ID 1 is currently rented out."));
+
+        // Act & Assert
+        mockMvc.perform(post("/api/rentals")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestDto)))
+                .andExpect(status().is4xxClientError());
+
+        verify(rentalService).createRental(any(RentalRequestDto.class));
+    }
+
+    @Test
+    void createRental_WithEmptyBody_ReturnsBadRequest() throws Exception {
+        // Act & Assert
+        mockMvc.perform(post("/api/rentals")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(rentalService);
+    }
+
+    // ==========================================
+    // PUT /api/rentals/{id}/return Tests
+    // ==========================================
+
+    @Test
+    void processReturn_WithValidId_ReturnsOk() throws Exception {
+        // Arrange
+        Integer rentalId = 100;
+        LocalDateTime returnDate = LocalDateTime.of(2026, 1, 20, 15, 30);
+        RentalReturnEventDto returnEvent = RentalReturnEventDto.builder()
+                .rentalId(rentalId)
+                .customerId(1L)
+                .inventoryId(1L)
+                .returnDate(returnDate)
+                .build();
+
+        when(rentalService.processReturn(rentalId)).thenReturn(returnEvent);
+
+        // Act & Assert
+        mockMvc.perform(put("/api/rentals/{id}/return", rentalId))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.rentalId").value(100))
+                .andExpect(jsonPath("$.customerId").value(1))
+                .andExpect(jsonPath("$.inventoryId").value(1));
+
+        verify(rentalService).processReturn(rentalId);
+    }
+
+    @Test
+    void processReturn_WithNonExistentId_ReturnsNotFound() throws Exception {
+        // Arrange
+        Integer rentalId = 999;
+        when(rentalService.processReturn(rentalId))
+                .thenThrow(new RentalNotFoundException("Rental not found with ID: " + rentalId));
+
+        // Act & Assert
+        mockMvc.perform(put("/api/rentals/{id}/return", rentalId))
+                .andExpect(status().isNotFound());
+
+        verify(rentalService).processReturn(rentalId);
+    }
+
+    @Test
+    void processReturn_WithInvalidIdType_ReturnsBadRequest() throws Exception {
+        // Act & Assert
+        mockMvc.perform(put("/api/rentals/{id}/return", "invalid-id"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(rentalService);
+    }
+
+    // ==========================================
+    // GET /api/rentals/customer/{customerId} Tests
+    // ==========================================
+
+    @Test
+    void getCustomerRentalHistory_WithValidCustomerId_ReturnsPagedResponse() throws Exception {
+        // Arrange
+        Long customerId = 1L;
+        List<RentalResponseDto> rentals = List.of(
+                new RentalResponseDto(101, LocalDateTime.now(), 1L, customerId, null, 1L),
+                new RentalResponseDto(102, LocalDateTime.now(), 2L, customerId, null, 1L)
+        );
+        PagedResponse<RentalResponseDto> pagedResponse = new PagedResponse<>(
+                rentals,
+                new PagedResponse.PaginationMetadata(1, 20, 2L, 1)
+        );
+
+        when(rentalService.getCustomerRentalHistory(eq(customerId), any(Pageable.class)))
+                .thenReturn(pagedResponse);
+
+        // Act & Assert
+        mockMvc.perform(get("/api/rentals/customer/{customerId}", customerId))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.data", hasSize(2)))
+                .andExpect(jsonPath("$.data[0].rentalId").value(101))
+                .andExpect(jsonPath("$.data[1].rentalId").value(102))
+                .andExpect(jsonPath("$.pagination.page").value(1))
+                .andExpect(jsonPath("$.pagination.size").value(20))
+                .andExpect(jsonPath("$.pagination.total").value(2))
+                .andExpect(jsonPath("$.pagination.totalPages").value(1));
+
+        verify(rentalService).getCustomerRentalHistory(eq(customerId), any(Pageable.class));
+    }
+
+    @Test
+    void getCustomerRentalHistory_WithEmptyHistory_ReturnsEmptyPagedResponse() throws Exception {
+        // Arrange
+        Long customerId = 2L;
+        PagedResponse<RentalResponseDto> pagedResponse = new PagedResponse<>(
+                List.of(),
+                new PagedResponse.PaginationMetadata(1, 20, 0L, 0)
+        );
+
+        when(rentalService.getCustomerRentalHistory(eq(customerId), any(Pageable.class)))
+                .thenReturn(pagedResponse);
+
+        // Act & Assert
+        mockMvc.perform(get("/api/rentals/customer/{customerId}", customerId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)))
+                .andExpect(jsonPath("$.pagination.total").value(0));
+
+        verify(rentalService).getCustomerRentalHistory(eq(customerId), any(Pageable.class));
+    }
+
+    @Test
+    void getCustomerRentalHistory_WithInvalidCustomerId_ReturnsBadRequest() throws Exception {
+        // Arrange
+        Long customerId = -1L;
+        when(rentalService.getCustomerRentalHistory(eq(customerId), any(Pageable.class)))
+                .thenThrow(new IllegalArgumentException("Customer ID must be a positive number"));
+
+        // Act & Assert
+        mockMvc.perform(get("/api/rentals/customer/{customerId}", customerId))
+                .andExpect(status().isBadRequest());
+
+        verify(rentalService).getCustomerRentalHistory(eq(customerId), any(Pageable.class));
+    }
+}
