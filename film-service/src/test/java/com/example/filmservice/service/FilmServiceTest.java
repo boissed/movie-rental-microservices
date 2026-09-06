@@ -1,6 +1,5 @@
 package com.example.filmservice.service;
 
-import com.example.filmservice.config.PaginationConfig;
 import com.example.filmservice.dto.ActorDTO;
 import com.example.filmservice.dto.FilmDTO;
 import com.example.filmservice.dto.FilmWithActorsDTO;
@@ -29,9 +28,6 @@ class FilmServiceTest {
 
     @Mock
     private FilmRepository filmRepository;
-
-    @Mock
-    private PaginationConfig paginationConfig;
 
     @InjectMocks
     private FilmService filmService;

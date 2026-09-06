@@ -1,5 +1,6 @@
 package com.example.filmservice.controller;
 
+import com.example.common.config.pagination.PageableConfiguration;
 import com.example.filmservice.dto.ActorDTO;
 import com.example.filmservice.dto.FilmDTO;
 import com.example.filmservice.dto.FilmWithActorsDTO;
@@ -9,11 +10,12 @@ import com.example.filmservice.service.FilmService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -27,12 +29,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.mockito.ArgumentMatchers.argThat;
 
 @WebMvcTest(FilmController.class)
+@Import(PageableConfiguration.class)
 class FilmControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private FilmService filmService;
 
     // ========== GET /api/films/{id} Tests ==========
