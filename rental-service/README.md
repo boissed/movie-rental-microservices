@@ -241,3 +241,14 @@ The service handles exceptions centrally via `@RestControllerAdvice` and returns
 | `404 NOT FOUND` | `Resource Not Found` | Requested rental ID does not exist |
 | `409 CONFLICT` | `Inventory Conflict` | Inventory item is currently rented out and unavailable |
 | `500 INTERNAL SERVER ERROR` | `Server Error` | Unhandled runtime exception or database connectivity issue |
+
+---
+
+## Testing
+
+The project includes unit and slice tests covering the service and controller layers using **JUnit 5**, **Mockito**, and **Spring MockMvc**.
+
+### Run Tests
+```bash
+mvn test
+```
