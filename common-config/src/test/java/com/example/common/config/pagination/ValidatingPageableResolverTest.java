@@ -1,6 +1,6 @@
-package com.example.filmservice.config;
+package com.example.common.config.pagination;
 
-import java.lang.reflect.Method;
+import com.example.common.config.properties.PaginationProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,15 +12,17 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.ServletWebRequest;
 
+import java.lang.reflect.Method;
+
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ValidatingPageableResolverTest {
 
     @Mock
-    private PaginationConfig paginationConfig;
+    private PaginationProperties paginationProperties;
 
     private MethodParameter methodParameter;
     private ValidatingPageableResolver resolver;
@@ -30,12 +32,11 @@ class ValidatingPageableResolverTest {
 
     @BeforeEach
     void setUp() throws NoSuchMethodException {
-        // Use lenient() so individual tests aren't penalized if they don't invoke every getter
-        lenient().when(paginationConfig.getMinPageSize()).thenReturn(1);
-        lenient().when(paginationConfig.getMaxPageSize()).thenReturn(100);
-        lenient().when(paginationConfig.getDefaultPageSize()).thenReturn(20);
+        lenient().when(paginationProperties.getMinPageSize()).thenReturn(1);
+        lenient().when(paginationProperties.getMaxPageSize()).thenReturn(100);
+        lenient().when(paginationProperties.getDefaultPageSize()).thenReturn(20);
 
-        resolver = new ValidatingPageableResolver(paginationConfig);
+        resolver = new ValidatingPageableResolver(paginationProperties);
         resolver.setOneIndexedParameters(true);
 
         Method method = ValidatingPageableResolverTest.class.getMethod("dummyMethod", Pageable.class);
@@ -72,7 +73,7 @@ class ValidatingPageableResolverTest {
 
     @Test
     void resolveArgument_WithSizeBelowMin_ThrowsIllegalArgumentException() {
-        when(paginationConfig.getMinPageSize()).thenReturn(1);
+        when(paginationProperties.getMinPageSize()).thenReturn(1);
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setParameter("page", "1");
@@ -89,8 +90,8 @@ class ValidatingPageableResolverTest {
 
     @Test
     void resolveArgument_WithSizeAboveMax_ThrowsIllegalArgumentException() {
-        when(paginationConfig.getMinPageSize()).thenReturn(1);
-        when(paginationConfig.getMaxPageSize()).thenReturn(100);
+        when(paginationProperties.getMinPageSize()).thenReturn(1);
+        when(paginationProperties.getMaxPageSize()).thenReturn(100);
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setParameter("page", "1");

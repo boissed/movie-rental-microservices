@@ -8,7 +8,14 @@ spring.datasource.username=your_username
 spring.datasource.password=your_password
 spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
 
-# Pagination configuration
+# Pagination Settings
 app.pagination.min-page-size=1
 app.pagination.max-page-size=100
 app.pagination.default-page-size=20
+app.pagination.default-sort-property=filmId
+app.pagination.default-sort-direction=ASC
+
+# OpenAPI Settings
+app.openapi.title=Film Service API
+app.openapi.version=1.0
+app.openapi.description=RESTful API for managing films and actors
