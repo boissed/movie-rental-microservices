@@ -101,7 +101,19 @@ app.openapi.title=Rental Service API
 app.openapi.version=1.0
 app.openapi.description=RESTful API for managing rentals and customer transactions
 ```
+---
 
+## Module Structure
+
+| Package / Directory | File | Purpose |
+|---------------------|---|---|
+| `config.jooq`       | `JooqConfig.java` | Standard jOOQ `Settings` (Java Record mapping, query logging) |
+| `config.pagination` | `PageableConfiguration.java` | Registers custom `ValidatingPageableResolver` into Spring MVC |
+| `config.pagination` | `ValidatingPageableResolver.java` | 1-based page index validation & boundary checks |
+| `config.openapi`    | `OpenApiConfiguration.java` | Dynamic OpenAPI metadata & pagination schema customizers |
+| `config.properties` | `PaginationProperties.java` | Configuration properties for `app.pagination.*` |
+| `config.properties` | `OpenApiProperties.java` | Configuration properties for `app.openapi.*` |
+| `META-INF/spring`   | `AutoConfiguration.imports` | Spring Boot 3 auto-configuration registry |
 
 ---
 
