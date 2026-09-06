@@ -1,0 +1,3 @@
+com.example.common.config.jooq.JooqConfiguration
+com.example.common.config.pagination.PageableConfiguration
+com.example.common.config.openapi.OpenApiConfiguration
