@@ -1,0 +1,378 @@
+package com.example.rentalservice.service;
+
+import com.example.rentalservice.dto.PagedResponse;
+import com.example.rentalservice.dto.RentalDto;
+import com.example.rentalservice.dto.RentalRequestDto;
+import com.example.rentalservice.event.RentalEventDto;
+import com.example.rentalservice.event.RentalEventPublisher;
+import com.example.rentalservice.event.RentalReturnEventDto;
+import com.example.rentalservice.exception.InventoryNotAvailableException;
+import com.example.rentalservice.exception.RentalNotFoundException;
+import com.example.rentalservice.repository.RentalRepository;
+import org.jooq.types.UInteger;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class RentalServiceTest {
+
+    @Mock
+    private RentalRepository rentalRepository;
+
+    @Mock
+    private RentalEventPublisher eventPublisher;
+
+    @InjectMocks
+    private RentalService rentalService;
+
+    // ==========================================
+    // createRental Tests
+    // ==========================================
+
+    @Test
+    void createRental_WhenInventoryAvailable_CreatesRentalAndPublishesEvent() {
+        // Arrange
+        RentalRequestDto requestDto = new RentalRequestDto(1L, 2L, 3L);
+        UInteger inventoryId = UInteger.valueOf(1L);
+        UInteger customerId = UInteger.valueOf(2L);
+        UInteger staffId = UInteger.valueOf(3L);
+        LocalDateTime rentalDate = LocalDateTime.of(2026, 1, 15, 10, 0);
+
+        RentalDto expectedResponse = new RentalDto(
+                100,
+                rentalDate,
+                1L,
+                2L,
+                null,
+                3L
+        );
+
+        when(rentalRepository.isInventoryAvailable(inventoryId)).thenReturn(true);
+        when(rentalRepository.createRental(eq(inventoryId), eq(customerId), eq(staffId), any(LocalDateTime.class)))
+                .thenReturn(expectedResponse);
+
+        // Act
+        RentalDto result = rentalService.createRental(requestDto);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(100, result.rentalId());
+        assertEquals(1L, result.inventoryId());
+        assertEquals(2L, result.customerId());
+        assertEquals(3L, result.staffId());
+        assertEquals(rentalDate, result.rentalDate());
+        assertNull(result.returnDate());
+
+        verify(rentalRepository).isInventoryAvailable(inventoryId);
+        verify(rentalRepository).createRental(eq(inventoryId), eq(customerId), eq(staffId), any(LocalDateTime.class));
+
+        // Verify event publishing
+        ArgumentCaptor<RentalEventDto> eventCaptor = ArgumentCaptor.forClass(RentalEventDto.class);
+        verify(eventPublisher).publishRentalCreated(eventCaptor.capture());
+        RentalEventDto publishedEvent = eventCaptor.getValue();
+        assertEquals(100, publishedEvent.rentalId());
+        assertEquals(2L, publishedEvent.customerId());
+        assertEquals(1L, publishedEvent.inventoryId());
+        assertNotNull(publishedEvent.rentalDate());
+    }
+
+    @Test
+    void createRental_WhenInventoryNotAvailable_ThrowsInventoryNotAvailableException() {
+        // Arrange
+        RentalRequestDto requestDto = new RentalRequestDto(1L, 2L, 3L);
+        UInteger inventoryId = UInteger.valueOf(1L);
+
+        when(rentalRepository.isInventoryAvailable(inventoryId)).thenReturn(false);
+
+        // Act & Assert
+        InventoryNotAvailableException exception = assertThrows(
+                InventoryNotAvailableException.class,
+                () -> rentalService.createRental(requestDto)
+        );
+
+        assertEquals("Inventory item with ID 1 is currently rented out.", exception.getMessage());
+        verify(rentalRepository).isInventoryAvailable(inventoryId);
+        verify(rentalRepository, never()).createRental(any(), any(), any(), any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    // ==========================================
+    // processReturn Tests
+    // ==========================================
+
+    @Test
+    void processReturn_WithValidActiveRental_UpdatesReturnDateAndPublishesEvent() {
+        // Arrange
+        Integer rentalId = 100;
+        RentalDto existingRental = new RentalDto(
+                rentalId,
+                LocalDateTime.of(2026, 1, 15, 10, 0),
+                1L,
+                2L,
+                null,
+                3L
+        );
+
+        LocalDateTime returnDate = LocalDateTime.of(2026, 1, 15, 12, 0);
+        RentalReturnEventDto updatedEventDto = new RentalReturnEventDto(
+                rentalId,
+                2L,
+                1L,
+                returnDate
+        );
+
+        when(rentalRepository.findById(rentalId)).thenReturn(Optional.of(existingRental));
+        when(rentalRepository.updateReturnDate(eq(rentalId), any(LocalDateTime.class)))
+                .thenReturn(Optional.of(updatedEventDto));
+
+        // Act
+        RentalReturnEventDto result = rentalService.processReturn(rentalId);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(rentalId, result.rentalId());
+        assertEquals(2L, result.customerId());
+        assertEquals(1L, result.inventoryId());
+        assertEquals(returnDate, result.returnDate());
+
+        verify(rentalRepository).findById(rentalId);
+        verify(rentalRepository).updateReturnDate(eq(rentalId), any(LocalDateTime.class));
+
+        ArgumentCaptor<RentalReturnEventDto> eventCaptor = ArgumentCaptor.forClass(RentalReturnEventDto.class);
+        verify(eventPublisher).publishRentalReturned(eventCaptor.capture());
+        assertEquals(rentalId, eventCaptor.getValue().rentalId());
+        assertEquals(2L, eventCaptor.getValue().customerId());
+        assertEquals(1L, eventCaptor.getValue().inventoryId());
+        assertEquals(returnDate, eventCaptor.getValue().returnDate());
+    }
+
+    @Test
+    void processReturn_WhenAlreadyReturned_ReturnsEventWithoutPublishingAgain() {
+        // Arrange
+        Integer rentalId = 100;
+        LocalDateTime pastReturnDate = LocalDateTime.of(2026, 1, 15, 12, 0);
+        RentalDto existingRental = new RentalDto(
+                rentalId,
+                LocalDateTime.of(2026, 1, 15, 10, 0),
+                1L,
+                2L,
+                pastReturnDate,
+                3L
+        );
+
+        when(rentalRepository.findById(rentalId)).thenReturn(Optional.of(existingRental));
+
+        // Act
+        RentalReturnEventDto result = rentalService.processReturn(rentalId);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(rentalId, result.rentalId());
+        assertEquals(2L, result.customerId());
+        assertEquals(1L, result.inventoryId());
+        assertEquals(pastReturnDate, result.returnDate());
+
+        verify(rentalRepository).findById(rentalId);
+        verify(rentalRepository, never()).updateReturnDate(any(), any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void processReturn_WhenRentalNotFound_ThrowsRentalNotFoundException() {
+        // Arrange
+        Integer rentalId = 999;
+        when(rentalRepository.findById(rentalId)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        RentalNotFoundException exception = assertThrows(
+                RentalNotFoundException.class,
+                () -> rentalService.processReturn(rentalId)
+        );
+
+        assertEquals("Rental not found with ID: 999", exception.getMessage());
+        verify(rentalRepository).findById(rentalId);
+        verify(rentalRepository, never()).updateReturnDate(any(), any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void processReturn_WhenUpdateFails_ThrowsRentalNotFoundException() {
+        // Arrange
+        Integer rentalId = 100;
+        RentalDto existingRental = new RentalDto(
+                rentalId,
+                LocalDateTime.of(2026, 1, 15, 10, 0),
+                1L,
+                2L,
+                null,
+                3L
+        );
+
+        when(rentalRepository.findById(rentalId)).thenReturn(Optional.of(existingRental));
+        when(rentalRepository.updateReturnDate(eq(rentalId), any(LocalDateTime.class)))
+                .thenReturn(Optional.empty());
+
+        // Act & Assert
+        RentalNotFoundException exception = assertThrows(
+                RentalNotFoundException.class,
+                () -> rentalService.processReturn(rentalId)
+        );
+
+        assertEquals("Failed to update return for rental ID: 100", exception.getMessage());
+        verify(rentalRepository).findById(rentalId);
+        verify(rentalRepository).updateReturnDate(eq(rentalId), any(LocalDateTime.class));
+        verifyNoInteractions(eventPublisher);
+    }
+
+    // ==========================================
+    // getCustomerRentalHistory Tests
+    // ==========================================
+
+    @Test
+    void getCustomerRentalHistory_WithValidCustomerId_ReturnsPagedResponse() {
+        // Arrange
+        Long customerId = 1L;
+        UInteger uCustomerId = UInteger.valueOf(customerId);
+        Pageable pageable = PageRequest.of(0, 20, Sort.by("rentalDate").descending());
+        long totalCount = 45L;
+
+        List<RentalDto> rentals = List.of(
+                new RentalDto(101, LocalDateTime.now(), 1L, customerId, null, 1L),
+                new RentalDto(102, LocalDateTime.now(), 2L, customerId, null, 1L)
+        );
+
+        when(rentalRepository.getCustomerRentalHistory(uCustomerId, 0, 20, pageable.getSort()))
+                .thenReturn(rentals);
+        when(rentalRepository.countByCustomerId(uCustomerId)).thenReturn(totalCount);
+
+        // Act
+        PagedResponse<RentalDto> result = rentalService.getCustomerRentalHistory(customerId, pageable);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(2, result.data().size());
+        assertEquals(1, result.pagination().page());          // 1-based index (0 + 1)
+        assertEquals(20, result.pagination().size());
+        assertEquals(totalCount, result.pagination().total());
+        assertEquals(3, result.pagination().totalPages());    // ceil(45 / 20) = 3
+
+        verify(rentalRepository).getCustomerRentalHistory(uCustomerId, 0, 20, pageable.getSort());
+        verify(rentalRepository).countByCustomerId(uCustomerId);
+    }
+
+    @Test
+    void getCustomerRentalHistory_WithPage2Size10_CalculatesCorrectOffset() {
+        // Arrange
+        Long customerId = 5L;
+        UInteger uCustomerId = UInteger.valueOf(customerId);
+        Pageable pageable = PageRequest.of(2, 10, Sort.by("rentalId").ascending()); // page 2, size 10 => offset 20
+        long totalCount = 25L;
+
+        List<RentalDto> rentals = List.of(
+                new RentalDto(121, LocalDateTime.now(), 10L, customerId, null, 1L)
+        );
+
+        when(rentalRepository.getCustomerRentalHistory(uCustomerId, 20, 10, pageable.getSort()))
+                .thenReturn(rentals);
+        when(rentalRepository.countByCustomerId(uCustomerId)).thenReturn(totalCount);
+
+        // Act
+        PagedResponse<RentalDto> result = rentalService.getCustomerRentalHistory(customerId, pageable);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(1, result.data().size());
+        assertEquals(3, result.pagination().page());          // 1-based index (2 + 1)
+        assertEquals(10, result.pagination().size());
+        assertEquals(totalCount, result.pagination().total());
+        assertEquals(3, result.pagination().totalPages());    // ceil(25 / 10) = 3
+
+        verify(rentalRepository).getCustomerRentalHistory(uCustomerId, 20, 10, pageable.getSort());
+        verify(rentalRepository).countByCustomerId(uCustomerId);
+    }
+
+    @Test
+    void getCustomerRentalHistory_WithNoRentals_ReturnsEmptyPagedResponse() {
+        // Arrange
+        long customerId = 10L;
+        UInteger uCustomerId = UInteger.valueOf(customerId);
+        Pageable pageable = PageRequest.of(0, 20);
+
+        when(rentalRepository.getCustomerRentalHistory(uCustomerId, 0, 20, pageable.getSort()))
+                .thenReturn(List.of());
+        when(rentalRepository.countByCustomerId(uCustomerId)).thenReturn(0L);
+
+        // Act
+        PagedResponse<RentalDto> result = rentalService.getCustomerRentalHistory(customerId, pageable);
+
+        // Assert
+        assertNotNull(result);
+        assertTrue(result.data().isEmpty());
+        assertEquals(0L, result.pagination().total());
+        assertEquals(0, result.pagination().totalPages());
+
+        verify(rentalRepository).getCustomerRentalHistory(uCustomerId, 0, 20, pageable.getSort());
+        verify(rentalRepository).countByCustomerId(uCustomerId);
+    }
+
+    @Test
+    void getCustomerRentalHistory_WithNullCustomerId_ThrowsIllegalArgumentException() {
+        // Arrange
+        Pageable pageable = PageRequest.of(0, 20);
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> rentalService.getCustomerRentalHistory(null, pageable)
+        );
+
+        assertEquals("Customer ID must be a positive number", exception.getMessage());
+        verifyNoInteractions(rentalRepository);
+    }
+
+    @Test
+    void getCustomerRentalHistory_WithZeroCustomerId_ThrowsIllegalArgumentException() {
+        // Arrange
+        Pageable pageable = PageRequest.of(0, 20);
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> rentalService.getCustomerRentalHistory(0L, pageable)
+        );
+
+        assertEquals("Customer ID must be a positive number", exception.getMessage());
+        verifyNoInteractions(rentalRepository);
+    }
+
+    @Test
+    void getCustomerRentalHistory_WithNegativeCustomerId_ThrowsIllegalArgumentException() {
+        // Arrange
+        Pageable pageable = PageRequest.of(0, 20);
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> rentalService.getCustomerRentalHistory(-1L, pageable)
+        );
+
+        assertEquals("Customer ID must be a positive number", exception.getMessage());
+        verifyNoInteractions(rentalRepository);
+    }
+}

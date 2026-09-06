@@ -1,6 +1,7 @@
 package com.example.rentalservice.repository;
 
-import com.example.rentalservice.dto.RentalResponseDto;
+import com.example.rentalservice.dto.RentalDto;
+import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.jooq.tables.records.RentalRecord;
 import org.jooq.DSLContext;
 import org.jooq.SortField;
@@ -27,14 +28,14 @@ public class RentalRepository {
     /**
      * Inserts a new rental record and returns the created record with generated ID and rental_date.
      */
-    public RentalResponseDto createRental(UInteger inventoryId, UInteger customerId, UInteger staffId, LocalDateTime rentalDate) {
+    public RentalDto createRental(UInteger inventoryId, UInteger customerId, UInteger staffId, LocalDateTime rentalDate) {
         return dsl.insertInto(RENTAL)
                 .set(RENTAL.INVENTORY_ID, inventoryId)
                 .set(RENTAL.CUSTOMER_ID, customerId)
                 .set(RENTAL.STAFF_ID, staffId)
                 .set(RENTAL.RENTAL_DATE, rentalDate)
                 .returning()
-                .fetchOneInto(RentalResponseDto.class);
+                .fetchOneInto(RentalDto.class);
     }
 
     /**
@@ -52,38 +53,36 @@ public class RentalRepository {
     /**
      * Finds a rental by its primary key ID.
      */
-    public Optional<RentalRecord> findById(Integer rentalId) {
+    public Optional<RentalDto> findById(Integer rentalId) {
         return Optional.ofNullable(
                 dsl.selectFrom(RENTAL)
                         .where(RENTAL.RENTAL_ID.eq(rentalId))
-                        .fetchOne()
+                        .fetchOneInto(RentalDto.class)
         );
     }
 
-    /**
-     * Updates return_date for a rental record and returns updated record.
-     */
-    public Optional<RentalRecord> updateReturnDate(Integer rentalId, LocalDateTime returnDate) {
+
+    public Optional<RentalReturnEventDto> updateReturnDate(Integer rentalId, LocalDateTime returnDate) {
         return Optional.ofNullable(
                 dsl.update(RENTAL)
                         .set(RENTAL.RETURN_DATE, returnDate)
                         .set(RENTAL.LAST_UPDATE, LocalDateTime.now())
                         .where(RENTAL.RENTAL_ID.eq(rentalId))
                         .returning()
-                        .fetchOne()
+                        .fetchOneInto(RentalReturnEventDto.class)
         );
     }
 
     /**
      * Fetches paginated rental history DTOs for a specific customer with sorting.
      */
-    public List<RentalResponseDto> getCustomerRentalHistory(UInteger customerId, int offset, int limit, Sort sort) {
+    public List<RentalDto> getCustomerRentalHistory(UInteger customerId, int offset, int limit, Sort sort) {
         return dsl.selectFrom(RENTAL)
                 .where(RENTAL.CUSTOMER_ID.eq(customerId))
                 .orderBy(convertSortToJooq(sort))
                 .limit(limit)
                 .offset(offset)
-                .fetchInto(RentalResponseDto.class);
+                .fetchInto(RentalDto.class);
     }
 
     /**

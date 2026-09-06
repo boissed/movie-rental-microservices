@@ -2,7 +2,7 @@ package com.example.rentalservice.controller;
 
 import com.example.rentalservice.dto.PagedResponse;
 import com.example.rentalservice.dto.RentalRequestDto;
-import com.example.rentalservice.dto.RentalResponseDto;
+import com.example.rentalservice.dto.RentalDto;
 import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.exception.InventoryNotAvailableException;
 import com.example.rentalservice.exception.RentalNotFoundException;
@@ -47,7 +47,7 @@ class RentalControllerTest {
     void createRental_WithValidRequest_ReturnsCreated() throws Exception {
         // Arrange
         RentalRequestDto requestDto = new RentalRequestDto(1L, 1L, 1L);
-        RentalResponseDto responseDto = new RentalResponseDto(
+        RentalDto responseDto = new RentalDto(
                 100,
                 LocalDateTime.of(2026, 1, 15, 10, 0),
                 1L,
@@ -160,11 +160,11 @@ class RentalControllerTest {
     void getCustomerRentalHistory_WithValidCustomerId_ReturnsPagedResponse() throws Exception {
         // Arrange
         Long customerId = 1L;
-        List<RentalResponseDto> rentals = List.of(
-                new RentalResponseDto(101, LocalDateTime.now(), 1L, customerId, null, 1L),
-                new RentalResponseDto(102, LocalDateTime.now(), 2L, customerId, null, 1L)
+        List<RentalDto> rentals = List.of(
+                new RentalDto(101, LocalDateTime.now(), 1L, customerId, null, 1L),
+                new RentalDto(102, LocalDateTime.now(), 2L, customerId, null, 1L)
         );
-        PagedResponse<RentalResponseDto> pagedResponse = new PagedResponse<>(
+        PagedResponse<RentalDto> pagedResponse = new PagedResponse<>(
                 rentals,
                 new PagedResponse.PaginationMetadata(1, 20, 2L, 1)
         );
@@ -191,7 +191,7 @@ class RentalControllerTest {
     void getCustomerRentalHistory_WithEmptyHistory_ReturnsEmptyPagedResponse() throws Exception {
         // Arrange
         Long customerId = 2L;
-        PagedResponse<RentalResponseDto> pagedResponse = new PagedResponse<>(
+        PagedResponse<RentalDto> pagedResponse = new PagedResponse<>(
                 List.of(),
                 new PagedResponse.PaginationMetadata(1, 20, 0L, 0)
         );

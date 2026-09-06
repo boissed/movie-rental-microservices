@@ -3,7 +3,7 @@ package com.example.rentalservice.service;
 import com.example.rentalservice.dto.PagedResponse;
 import com.example.rentalservice.event.RentalEventDto;
 import com.example.rentalservice.dto.RentalRequestDto;
-import com.example.rentalservice.dto.RentalResponseDto;
+import com.example.rentalservice.dto.RentalDto;
 import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.exception.InventoryNotAvailableException;
 import com.example.rentalservice.exception.RentalNotFoundException;
@@ -29,8 +29,9 @@ public class RentalService {
     private final RentalRepository rentalRepository;
     private final RentalEventPublisher eventPublisher;
 
+
     @Transactional
-    public RentalResponseDto createRental(RentalRequestDto requestDto) {
+    public RentalDto createRental(RentalRequestDto requestDto) {
         log.info("Processing rental creation for inventoryId: {}, customerId: {}",
                 requestDto.inventoryId(), requestDto.customerId());
 
@@ -45,7 +46,7 @@ public class RentalService {
 
         // 2. Insert rental record and map directly to DTO
         LocalDateTime rentalDate = LocalDateTime.now();
-        RentalResponseDto responseDto = rentalRepository.createRental(inventoryId, customerId, staffId, rentalDate);
+        RentalDto responseDto = rentalRepository.createRental(inventoryId, customerId, staffId, rentalDate);
 
         // 3. Publish rental created event
         RentalEventDto event = RentalEventDto.builder()
@@ -59,45 +60,38 @@ public class RentalService {
         return responseDto;
     }
 
+
     @Transactional
     public RentalReturnEventDto processReturn(Integer rentalId) {
         log.info("Processing return for rentalId: {}", rentalId);
 
         // 1. Verify rental exists
-        RentalRecord existing = rentalRepository.findById(rentalId)
+        RentalDto existing = rentalRepository.findById(rentalId)
                 .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + rentalId));
 
         // 2. If already returned, return the event without publishing duplicate
-        if (existing.getReturnDate() != null) {
-            log.warn("Rental with ID {} was already returned on {}", rentalId, existing.getReturnDate());
+        if (existing.returnDate() != null) {
+            log.warn("Rental with ID {} was already returned on {}", rentalId, existing.returnDate());
             return RentalReturnEventDto.builder()
-                    .rentalId(existing.getRentalId())
-                    .customerId(existing.getCustomerId().longValue())
-                    .inventoryId(existing.getInventoryId().longValue())
-                    .returnDate(existing.getReturnDate())
+                    .rentalId(existing.rentalId())
+                    .customerId(existing.customerId())
+                    .inventoryId(existing.inventoryId())
+                    .returnDate(existing.returnDate())
                     .build();
         }
 
-        // 3. Update return_date
+        // 3. Update return_date and map directly into event DTO
         LocalDateTime returnDate = LocalDateTime.now();
-        RentalRecord updatedRecord = rentalRepository.updateReturnDate(rentalId, returnDate)
+        RentalReturnEventDto returnEvent = rentalRepository.updateReturnDate(rentalId, returnDate)
                 .orElseThrow(() -> new RentalNotFoundException("Failed to update return for rental ID: " + rentalId));
 
-        // 4. Build and publish return event
-        RentalReturnEventDto returnEvent = RentalReturnEventDto.builder()
-                .rentalId(rentalId)
-                .customerId(updatedRecord.getCustomerId().longValue())
-                .inventoryId(updatedRecord.getInventoryId().longValue())
-                .returnDate(returnDate)
-                .build();
-
+        // 4. Publish return event
         eventPublisher.publishRentalReturned(returnEvent);
-
         return returnEvent;
     }
 
     @Transactional(readOnly = true)
-    public PagedResponse<RentalResponseDto> getCustomerRentalHistory(Long customerId, Pageable pageable) {
+    public PagedResponse<RentalDto> getCustomerRentalHistory(Long customerId, Pageable pageable) {
         if (customerId == null || customerId <= 0) {
             throw new IllegalArgumentException("Customer ID must be a positive number");
         }
@@ -107,7 +101,7 @@ public class RentalService {
         int pageSize = pageable.getPageSize();
         int offset = pageable.getPageNumber() * pageSize;
 
-        List<RentalResponseDto> rentals = rentalRepository.getCustomerRentalHistory(
+        List<RentalDto> rentals = rentalRepository.getCustomerRentalHistory(
                 uCustomerId,
                 offset,
                 pageSize,

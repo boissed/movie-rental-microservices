@@ -4,7 +4,7 @@ import lombok.Builder;
 import java.time.LocalDateTime;
 
 @Builder
-public record RentalResponseDto(
+public record RentalDto(
     Integer rentalId,
     LocalDateTime rentalDate,
     Long inventoryId,
