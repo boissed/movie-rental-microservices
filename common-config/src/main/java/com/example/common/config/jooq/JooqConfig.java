@@ -1,14 +1,14 @@
 package com.example.common.config.jooq;
 
 import org.jooq.conf.Settings;
-import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 
-@AutoConfiguration
+@Configuration
 @ConditionalOnClass(Settings.class)
-public class JooqConfiguration {
+public class JooqConfig {
 
     @Bean
     @ConditionalOnMissingBean

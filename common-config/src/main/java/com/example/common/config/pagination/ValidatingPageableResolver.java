@@ -18,11 +18,17 @@ public class ValidatingPageableResolver extends PageableHandlerMethodArgumentRes
     }
 
     @Override
+    public boolean supportsParameter(MethodParameter parameter) {
+        return Pageable.class.equals(parameter.getParameterType());
+    }
+
+    @Override
     public Pageable resolveArgument(@NonNull MethodParameter methodParameter,
                                     ModelAndViewContainer mavContainer,
                                     NativeWebRequest webRequest,
                                     WebDataBinderFactory binderFactory) {
 
+        // Validate page parameter if present
         String pageParam = webRequest.getParameter(getPageParameterName());
         if (pageParam != null) {
             try {
@@ -35,6 +41,7 @@ public class ValidatingPageableResolver extends PageableHandlerMethodArgumentRes
             }
         }
 
+        // Validate size parameter if present
         String sizeParam = webRequest.getParameter(getSizeParameterName());
         if (sizeParam != null) {
             try {

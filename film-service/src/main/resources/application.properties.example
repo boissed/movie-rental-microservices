@@ -18,4 +18,7 @@ app.pagination.default-sort-direction=ASC
 # OpenAPI Settings
 app.openapi.title=Film Service API
 app.openapi.version=1.0
-app.openapi.description=RESTful API for managing films and actors
+app.openapi.description=RESTful API for managing films and
+
+# Tell Spring Data Web that parameters are 1-indexed (SpringDoc reads this)
+spring.data.web.pageable.one-indexed-parameters=true
