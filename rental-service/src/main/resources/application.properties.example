@@ -13,12 +13,22 @@ spring.rabbitmq.port=5672
 spring.rabbitmq.username=guest
 spring.rabbitmq.password=guest
 
-# Pagination configuration
-app.pagination.min-page-size=1
-app.pagination.max-page-size=100
-app.pagination.default-page-size=20
-
 # RabbitMQ Exchange and Queue names
 app.rabbitmq.exchange=rental-events
 app.rabbitmq.routing-key.rental-created=rental.created
 app.rabbitmq.routing-key.rental-returned=rental.returned
+
+# Pagination configuration (1-indexed pages)
+app.pagination.min-page-size=1
+app.pagination.max-page-size=100
+app.pagination.default-page-size=20
+app.pagination.default-sort-property=rentalId
+app.pagination.default-sort-direction=ASC
+
+# OpenAPI Metadata
+app.openapi.title=Rental Service API
+app.openapi.version=1.0
+app.openapi.description=RESTful API for managing rentals and customer transactions
+
+# Tell Spring Data Web that parameters are 1-indexed (SpringDoc reads this)
+spring.data.web.pageable.one-indexed-parameters=true
