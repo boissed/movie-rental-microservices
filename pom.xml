@@ -17,7 +17,8 @@
   <modules>
     <module>film-service</module>
     <module>rental-service</module>
-      <module>common-config</module>
+    <module>customer-service</module>
+    <module>common-config</module>
   </modules>
 
   <dependencies>

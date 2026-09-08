@@ -83,6 +83,7 @@
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- project common setting for jOOQ, Pagination, OpenApi -->
         <dependency>
             <groupId>com.example</groupId>
             <artifactId>common-config</artifactId>

@@ -99,7 +99,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
-
+        <!-- project common setting for jOOQ, Pagination, OpenApi -->
         <dependency>
             <groupId>com.example</groupId>
             <artifactId>common-config</artifactId>
