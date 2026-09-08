@@ -152,3 +152,36 @@ Retrieves all currently active (unreturned) rentals for a specific customer.
   }
 ]
 ```
+## Error Handling
+
+The service handles exceptions centrally via `@RestControllerAdvice` and returns standard JSON error responses.
+
+### Error Response Schema
+```json
+{
+  "timestamp": "2026-09-08T10:30:00",
+  "status": 404,
+  "error": "Not Found",
+  "message": "Customer with ID 9999 was not found"
+}
+```
+
+
+### Handled Status Codes
+
+| HTTP Status | Error Type | Scenario / Cause |
+|---|---|---|
+| `400 BAD REQUEST` | `Validation Error` | Invalid request payload, missing mandatory fields, or type mismatch |
+| `404 NOT FOUND` | `Resource Not Found` | Requested customer ID or referenced city ID does not exist |
+| `500 INTERNAL SERVER ERROR` | `Server Error` | Unhandled runtime exception or database connectivity issue |
+
+---
+
+## Testing
+
+The project includes unit and slice tests covering the service and controller layers using **JUnit 5**, **Mockito**, and **Spring MockMvc**.
+
+### Run Tests
+```bash
+mvn test
+```
