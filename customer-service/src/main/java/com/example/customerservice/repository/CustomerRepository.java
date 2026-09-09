@@ -1,16 +1,16 @@
 package com.example.customerservice.repository;
 
-import com.example.customerservice.dto.ActiveRentalDto;
-import com.example.customerservice.dto.AddressDto;
-import com.example.customerservice.dto.CreateAddressRequestDto;
-import com.example.customerservice.dto.CreateCustomerRequestDto;
-import com.example.customerservice.dto.CustomerResponseDto;
+import com.example.customerservice.dto.*;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
+import org.jooq.Field;
+import org.jooq.SortField;
 import org.jooq.types.UInteger;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -93,6 +93,68 @@ public class CustomerRepository {
         );
     }
 
+    public List<CustomerDto> findAllCustomers(int offset, int limit, Sort sort) {
+        return dsl.select(
+                        CUSTOMER.CUSTOMER_ID,
+                        CUSTOMER.STORE_ID,
+                        CUSTOMER.FIRST_NAME,
+                        CUSTOMER.LAST_NAME,
+                        CUSTOMER.EMAIL,
+                        CUSTOMER.ACTIVE,
+                        CUSTOMER.CREATE_DATE
+                )
+                .from(CUSTOMER)
+                .orderBy(convertSortToJooq(sort))
+                .limit(limit)
+                .offset(offset)
+                .fetch(record -> {
+                    var id = record.get(CUSTOMER.CUSTOMER_ID);
+                    return CustomerDto.builder()
+                            .customerId(id != null ? id.intValue() : null)
+                            .storeId(record.get(CUSTOMER.STORE_ID, Integer.class))
+                            .firstName(record.get(CUSTOMER.FIRST_NAME))
+                            .lastName(record.get(CUSTOMER.LAST_NAME))
+                            .email(record.get(CUSTOMER.EMAIL))
+                            .active(Byte.valueOf((byte) 1).equals(record.get(CUSTOMER.ACTIVE)))
+                            .createDate(record.get(CUSTOMER.CREATE_DATE))
+                            .build();
+                });
+    }
+
+    public long countCustomers() {
+        return dsl.selectCount()
+                .from(CUSTOMER)
+                .fetchSingle()
+                .value1();
+    }
+
+    private List<SortField<?>> convertSortToJooq(Sort sort) {
+        List<SortField<?>> sortFields = new ArrayList<>();
+
+        if (sort.isUnsorted()) {
+            sortFields.add(CUSTOMER.CUSTOMER_ID.asc());
+            return sortFields;
+        }
+
+        for (Sort.Order order : sort) {
+            Field<?> field = switch (order.getProperty().toLowerCase()) {
+                case "customerid", "customer_id", "id" -> CUSTOMER.CUSTOMER_ID;
+                case "firstname", "first_name" -> CUSTOMER.FIRST_NAME;
+                case "lastname", "last_name" -> CUSTOMER.LAST_NAME;
+                case "email" -> CUSTOMER.EMAIL;
+                case "storeid", "store_id" -> CUSTOMER.STORE_ID;
+                case "createdate", "create_date" -> CUSTOMER.CREATE_DATE;
+                default -> throw new IllegalArgumentException(
+                        "Invalid sort property: " + order.getProperty() +
+                                ". Allowed: customerId, firstName, lastName, email, storeId, createDate"
+                );
+            };
+
+            sortFields.add(order.isAscending() ? field.asc() : field.desc());
+        }
+
+        return sortFields;
+    }
 
 
     public Integer insertAddress(CreateAddressRequestDto addressDto) {

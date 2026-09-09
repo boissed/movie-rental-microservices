@@ -1,11 +1,12 @@
 package com.example.customerservice.controller;
 
-import com.example.customerservice.dto.ActiveRentalDto;
-import com.example.customerservice.dto.CreateCustomerRequestDto;
-import com.example.customerservice.dto.CustomerResponseDto;
+import com.example.customerservice.dto.*;
 import com.example.customerservice.service.CustomerService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +25,12 @@ import java.util.List;
 public class CustomerController {
 
     private final CustomerService customerService;
+
+    @GetMapping
+    public ResponseEntity<PagedResponse<CustomerDto>> getAllCustomers(@ParameterObject Pageable pageable) {
+        PagedResponse<CustomerDto> response = customerService.getAllCustomers(pageable);
+        return ResponseEntity.ok(response);
+    }
 
     @GetMapping("/{id}")
     public ResponseEntity<CustomerResponseDto> getCustomerById(@PathVariable Integer id) {

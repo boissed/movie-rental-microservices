@@ -47,111 +47,156 @@ Interactive OpenAPI / Swagger documentation is available when the service is run
 - **Swagger UI:** [http://localhost:8083/swagger-ui.html](http://localhost:8083/swagger-ui.html)
 - **OpenAPI JSON Docs:** [http://localhost:8083/v3/api-docs](http://localhost:8083/v3/api-docs)
 
-## REST Endpoints
+    ## REST Endpoints
 
-### 1. Get Customer Details
-Fetches full customer details including address, city, and country.
+    ### 1. Get All Customers (Paginated)
+    Retrieves a paginated list of customers with optional sorting.
 
-- **Method:** `GET`
-- **URL:** `/api/customers/{id}`
-- **Response Status:** `200 OK`
+    - **Method:** `GET`
+    - **URL:** `/api/customers`
+    - **Query Parameters:**
+      - `page` *(optional, default: `1`)*: 1-based page number
+      - `size` *(optional, default: `20`, min: `1`, max: `100`)*: Page size
+      - `sort` *(optional, default: `customerId,asc`)*: Sort field and direction (e.g. `firstName,desc`, `email,asc`)
+    - **Response Status:** `200 OK`
 
-#### Example Response
-```json
-{
-  "customerId": 1,
-  "storeId": 1,
-  "firstName": "MARY",
-  "lastName": "SMITH",
-  "email": "MARY.SMITH@sakilacustomer.org",
-  "active": true,
-  "createDate": "2006-02-14T22:04:36",
-  "address": {
-    "addressId": 5,
-    "address": "1913 Hanoi Way",
-    "address2": null,
-    "district": "Nagasaki",
-    "city": "Sasebo",
-    "country": "Japan",
-    "postalCode": "35200",
-    "phone": "28303384290"
-  }
-}
-```
+    #### Example Response
+    ```json
+    {
+      "data": [
+        {
+          "customerId": 1,
+          "storeId": 1,
+          "firstName": "MARY",
+          "lastName": "SMITH",
+          "email": "MARY.SMITH@sakilacustomer.org",
+          "active": true,
+          "createDate": "2006-02-14T22:04:36"
+        },
+        {
+          "customerId": 2,
+          "storeId": 1,
+          "firstName": "PATRICIA",
+          "lastName": "JOHNSON",
+          "email": "PATRICIA.JOHNSON@sakilacustomer.org",
+          "active": true,
+          "createDate": "2006-02-14T22:04:36"
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "size": 20,
+        "total": 599,
+        "totalPages": 30
+      }
+    }
+    ```
 
----
+    ---
 
-### 2. Register New Customer
-Registers a new customer along with their address details.
+    ### 2. Get Customer Details
+    Fetches full customer details including address, city, and country.
 
-- **Method:** `POST`
-- **URL:** `/api/customers`
-- **Headers:** `Content-Type: application/json`
-- **Response Status:** `201 Created`
+    - **Method:** `GET`
+    - **URL:** `/api/customers/{id}`
+    - **Response Status:** `200 OK`
 
-#### Request Body
-```json
-{
-  "storeId": 1,
-  "firstName": "JOHN",
-  "lastName": "DOE",
-  "email": "john.doe@example.com",
-  "address": {
-    "address": "123 Main Street",
-    "address2": "Apt 4B",
-    "district": "California",
-    "cityId": 300,
-    "postalCode": "90210",
-    "phone": "5551234567"
-  }
-}
-```
+    #### Example Response
+    ```json
+    {
+      "customerId": 1,
+      "storeId": 1,
+      "firstName": "MARY",
+      "lastName": "SMITH",
+      "email": "MARY.SMITH@sakilacustomer.org",
+      "active": true,
+      "createDate": "2006-02-14T22:04:36",
+      "address": {
+        "addressId": 5,
+        "address": "1913 Hanoi Way",
+        "address2": null,
+        "district": "Nagasaki",
+        "city": "Sasebo",
+        "country": "Japan",
+        "postalCode": "35200",
+        "phone": "28303384290"
+      }
+    }
+    ```
 
-#### Example Response
-```json
-{
-  "customerId": 600,
-  "storeId": 1,
-  "firstName": "JOHN",
-  "lastName": "DOE",
-  "email": "john.doe@example.com",
-  "active": true,
-  "createDate": "2026-09-07T10:00:00",
-  "address": {
-    "addressId": 606,
-    "address": "123 Main Street",
-    "address2": "Apt 4B",
-    "district": "California",
-    "city": "Los Angeles",
-    "country": "United States",
-    "postalCode": "90210",
-    "phone": "5551234567"
-  }
-}
-```
+    ---
 
----
+    ### 3. Register New Customer
+    Registers a new customer along with their address details.
 
-### 3. Get Active Customer Rentals
-Retrieves all currently active (unreturned) rentals for a specific customer.
+    - **Method:** `POST`
+    - **URL:** `/api/customers`
+    - **Headers:** `Content-Type: application/json`
+    - **Response Status:** `201 Created`
 
-- **Method:** `GET`
-- **URL:** `/api/customers/{id}/active-rentals`
-- **Response Status:** `200 OK`
+    #### Request Body
+    ```json
+    {
+      "storeId": 1,
+      "firstName": "JOHN",
+      "lastName": "DOE",
+      "email": "john.doe@example.com",
+      "address": {
+        "address": "123 Main Street",
+        "address2": "Apt 4B",
+        "district": "California",
+        "cityId": 300,
+        "postalCode": "90210",
+        "phone": "5551234567"
+      }
+    }
+    ```
 
-#### Example Response
-```json
-[
-  {
-    "rentalId": 16051,
-    "rentalDate": "2026-09-01T14:30:00",
-    "inventoryId": 120,
-    "filmId": 25,
-    "filmTitle": "ACADEMY DINOSAUR",
-    "returnDate": null
-  }
-]
-```
+    #### Example Response
+    ```json
+    {
+      "customerId": 600,
+      "storeId": 1,
+      "firstName": "JOHN",
+      "lastName": "DOE",
+      "email": "john.doe@example.com",
+      "active": true,
+      "createDate": "2026-09-07T10:00:00",
+      "address": {
+        "addressId": 606,
+        "address": "123 Main Street",
+        "address2": "Apt 4B",
+        "district": "California",
+        "city": "Los Angeles",
+        "country": "United States",
+        "postalCode": "90210",
+        "phone": "5551234567"
+      }
+    }
+    ```
+
+    ---
+
+    ### 4. Get Active Customer Rentals
+    Retrieves all currently active (unreturned) rentals for a specific customer.
+
+    - **Method:** `GET`
+    - **URL:** `/api/customers/{id}/active-rentals`
+    - **Response Status:** `200 OK`
+
+    #### Example Response
+    ```json
+    [
+      {
+        "rentalId": 16051,
+        "rentalDate": "2026-09-01T14:30:00",
+        "inventoryId": 120,
+        "filmId": 25,
+        "filmTitle": "ACADEMY DINOSAUR",
+        "returnDate": null
+      }
+    ]
+    ```
 ## Error Handling
 
 The service handles exceptions centrally via `@RestControllerAdvice` and returns standard JSON error responses.
