@@ -230,3 +230,8 @@ The project includes unit and slice tests covering the service and controller la
 ```bash
 mvn test
 ```
+
+### Manual & Integration Testing (Postman)
+    Endpoints can be tested manually using **Postman** against the running service:
+    - Base URL: `http://localhost:8083`
+    - Verify pagination, sorting, customer creation, and active rental lookups.
