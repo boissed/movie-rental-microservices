@@ -1,0 +1,33 @@
+# Server Configuration
+server.port=8084
+
+# Spring Application
+spring.application.name=notification-service
+
+# RabbitMQ Configuration
+spring.rabbitmq.host=localhost
+spring.rabbitmq.port=5672
+spring.rabbitmq.username=guest
+spring.rabbitmq.password=guest
+
+# RabbitMQ Exchange, Queues & Routing Keys
+app.rabbitmq.exchange=rental-events
+app.rabbitmq.queues.rental-created=notification.rental.created.queue
+app.rabbitmq.queues.rental-returned=notification.rental.returned.queue
+app.rabbitmq.routing-key.rental-created=rental.created
+app.rabbitmq.routing-key.rental-returned=rental.returned
+
+# Pagination Settings
+app.pagination.min-page-size=1
+app.pagination.max-page-size=100
+app.pagination.default-page-size=20
+app.pagination.default-sort-property=createdAt
+app.pagination.default-sort-direction=DESC
+
+# OpenAPI Settings
+app.openapi.title=Notification Service API
+app.openapi.version=1.0
+app.openapi.description=RESTful API and RabbitMQ consumer for handling rental notifications
+
+# Tell Spring Data Web that parameters are 1-indexed (SpringDoc reads this)
+spring.data.web.pageable.one-indexed-parameters=true

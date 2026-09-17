@@ -19,6 +19,7 @@
     <module>rental-service</module>
     <module>customer-service</module>
     <module>common-config</module>
+    <module>notification-service</module>
   </modules>
 
   <dependencies>
