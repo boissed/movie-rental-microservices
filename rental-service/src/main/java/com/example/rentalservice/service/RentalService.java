@@ -53,6 +53,7 @@ public class RentalService {
                 .rentalId(responseDto.rentalId())
                 .customerId(requestDto.customerId())
                 .inventoryId(requestDto.inventoryId())
+                .staffId(requestDto.staffId())
                 .rentalDate(rentalDate)
                 .build();
         eventPublisher.publishRentalCreated(event);

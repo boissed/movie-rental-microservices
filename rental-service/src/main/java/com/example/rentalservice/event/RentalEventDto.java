@@ -9,5 +9,6 @@ public record RentalEventDto(
     Integer rentalId,
     Long customerId,
     Long inventoryId,
+    Long staffId,
     LocalDateTime rentalDate
-) implements Serializable {}
+) {}

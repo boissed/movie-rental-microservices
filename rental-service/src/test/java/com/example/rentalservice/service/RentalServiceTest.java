@@ -89,6 +89,7 @@ class RentalServiceTest {
         assertEquals(100, publishedEvent.rentalId());
         assertEquals(2L, publishedEvent.customerId());
         assertEquals(1L, publishedEvent.inventoryId());
+        assertEquals(3L, publishedEvent.staffId());
         assertNotNull(publishedEvent.rentalDate());
     }
 
