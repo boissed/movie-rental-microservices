@@ -1,15 +1,14 @@
 package com.example.apigateway.controller;
 
+import com.example.apigateway.dto.ErrorResponse;
 import com.example.apigateway.dto.LoginRequest;
 import com.example.apigateway.dto.LoginResponse;
 import com.example.apigateway.security.JwtUtil;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
@@ -39,11 +38,24 @@ public class AuthController {
             String token = jwtUtil.generateToken(adminUsername, roles);
             return Mono.just(ResponseEntity.ok(new LoginResponse(token, adminUsername, roles)));
         }
-        return Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid credentials"));
+        return Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ErrorResponse("Invalid credentials", HttpStatus.UNAUTHORIZED.value())));
     }
 
     @PostMapping("/logout")
-    public Mono<ResponseEntity<Map<String, String>>> logout() {
+    public Mono<ResponseEntity<Object>> logout(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ErrorResponse("Missing or invalid Authorization header", HttpStatus.UNAUTHORIZED.value())));
+        }
+
+        String token = authHeader.substring(7);
+        if (!jwtUtil.validateToken(token)) {
+            return Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ErrorResponse("Invalid or expired token", HttpStatus.UNAUTHORIZED.value())));
+        }
+
         return Mono.just(ResponseEntity.ok(Map.of("message", "Logged out successfully")));
     }
 }
