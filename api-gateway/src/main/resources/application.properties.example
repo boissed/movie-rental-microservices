@@ -1,0 +1,55 @@
+# ===================================================================
+# Server & Application Configuration
+# ===================================================================
+server.port=8080
+spring.application.name=api-gateway
+
+# ===================================================================
+# Spring Cloud Gateway WebFlux Routes
+# ===================================================================
+
+# -------------------------------------------------------------------
+# 1. Film Service (Port: 8081)
+# -------------------------------------------------------------------
+spring.cloud.gateway.server.webflux.routes[0].id=film-service
+spring.cloud.gateway.server.webflux.routes[0].uri=http://localhost:8081
+spring.cloud.gateway.server.webflux.routes[0].predicates[0]=Path=/api/films/**, /api/genres/**
+
+# -------------------------------------------------------------------
+# 2. Rental Service (Port: 8082)
+# -------------------------------------------------------------------
+spring.cloud.gateway.server.webflux.routes[1].id=rental-service
+spring.cloud.gateway.server.webflux.routes[1].uri=http://localhost:8082
+spring.cloud.gateway.server.webflux.routes[1].predicates[0]=Path=/api/rentals/**
+
+# -------------------------------------------------------------------
+# 3. Customer Service (Port: 8083)
+# -------------------------------------------------------------------
+spring.cloud.gateway.server.webflux.routes[2].id=customer-service
+spring.cloud.gateway.server.webflux.routes[2].uri=http://localhost:8083
+spring.cloud.gateway.server.webflux.routes[2].predicates[0]=Path=/api/customers/**
+
+# -------------------------------------------------------------------
+# 4. Notification Service (Port: 8084)
+# -------------------------------------------------------------------
+spring.cloud.gateway.server.webflux.routes[3].id=notification-service
+spring.cloud.gateway.server.webflux.routes[3].uri=http://localhost:8084
+spring.cloud.gateway.server.webflux.routes[3].predicates[0]=Path=/api/notifications/**
+
+# ===================================================================
+# Actuator Management Endpoints
+# ===================================================================
+management.endpoints.web.exposure.include=health,info,gateway
+management.endpoint.health.show-details=always
+
+# ===================================================================
+# Security & JWT Configuration (Option 1 Bootstrap)
+# ===================================================================
+# Secret key must be at least 256 bits (32+ characters) for HMAC-SHA256
+
+jwt.secret=404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+jwt.expiration-ms=86400000
+
+# Predefined Admin Credentials
+auth.admin.username=admin
+auth.admin.password=adminpassword
