@@ -1,11 +1,13 @@
 # Film Service
 
-A Spring Boot microservice responsible for managing film catalog metadata, complex multi-table searches, and actor filmographies using **JOOQ** over the **Sakila** database.
+A Spring Boot microservice responsible for managing film catalog metadata, complex multi-table searches, and actor filmographies using **JOOQ** and **Liquibase** over an isolated **film_db** MariaDB database.
 
 ---
 
 ## 📌 Features
 
+* **Database-per-Service Isolation**: Completely decoupled from other services with its own dedicated database (`film_db`).
+* **Automated Database Migrations**: Uses **Liquibase** for version-controlled schema evolution (`actor`, `film`, `film_actor`).
 * **Film Catalog with 1-Based Pagination**: Fetch films with customizable page number, page size, and dynamic sorting.
 * **Actor & Film Details**: Single film details joined with associated actors, and actor details with full filmography.
 * **Search by Title**: Case-insensitive substring search for films.
@@ -17,8 +19,21 @@ A Spring Boot microservice responsible for managing film catalog metadata, compl
 ## ⚙️ Configuration & Port
 
 * **Default Port**: `8081`
-* **Database**: MariaDB (`sakila` schema)
-* **Tables Used**: `film`, `actor`, `film_actor`
+* **Database**: MariaDB (`film_db` schema)
+* **Tables Owned**: `actor`, `film`, `film_actor`
+* **Database Migration**: Liquibase (`src/main/resources/db/changelog/db.changelog-master.yaml`)
+
+### Database Configuration (`application.properties`)
+```properties
+spring.datasource.url=jdbc:mariadb://localhost:3306/film_db
+spring.datasource.username=spring_user
+spring.datasource.password=your_password
+spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
+
+# Liquibase Settings
+spring.liquibase.change-log=classpath:db/changelog/db.changelog-master.yaml
+spring.liquibase.enabled=true
+```
 
 ### Pagination Defaults (`application.properties`)
 * `app.pagination.min-page-size`: `1`
@@ -184,12 +199,17 @@ You can test the endpoints using:
 * **Swagger UI**: Interactive UI at [http://localhost:8081/swagger-ui.html](http://localhost:8081/swagger-ui.html).
 * **Postman**: Send HTTP requests directly to `http://localhost:8081/api/...` (e.g., `GET http://localhost:8081/api/films?page=1&size=10`).
 
-## 🛠️ How to Run & Test
+---
+
+## 🛠️ How to Run & Build
 
 ```bash
+# Generate JOOQ metamodel classes against film_db
+mvn clean compile
+
 # Run tests
 mvn test
 
-# Start the service locally
+# Start the service locally (Liquibase will auto-migrate schema on boot)
 mvn spring-boot:run
 ```
