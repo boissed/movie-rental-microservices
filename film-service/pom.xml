@@ -49,13 +49,11 @@
             <groupId>org.liquibase</groupId>
             <artifactId>liquibase-core</artifactId>
         </dependency>
-
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <optional>true</optional>
         </dependency>
-
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -162,7 +160,7 @@
                 <configuration>
                     <jdbc>
                         <driver>org.mariadb.jdbc.Driver</driver>
-                        <url>jdbc:mariadb://localhost:3306/sakila</url>
+                        <url>jdbc:mariadb://localhost:3306/film_db</url>
                         <user>spring_user</user>
                         <password>.scTF6Lf`NIY2==g</password>
                     </jdbc>
@@ -170,8 +168,8 @@
                         <database>
                             <name>org.jooq.meta.mariadb.MariaDBDatabase</name>
                             <includes>.*</includes>
-                            <excludes/>
-                            <inputSchema>sakila</inputSchema>
+                            <excludes>DATABASECHANGELOG|DATABASECHANGELOGLOCK</excludes>
+                            <inputSchema>film_db</inputSchema>
                         </database>
                         <target>
                             <packageName>com.example.filmservice.jooq</packageName>
