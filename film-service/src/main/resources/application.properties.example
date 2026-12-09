@@ -3,10 +3,14 @@ server.port=8080
 
 spring.application.name=your-service-name
 
-spring.datasource.url=jdbc:mariadb://localhost:3306/your_database
+spring.datasource.url=jdbc:mariadb://localhost:3306/film_db
 spring.datasource.username=your_username
 spring.datasource.password=your_password
 spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
+
+# Liquibase Settings
+spring.liquibase.change-log=classpath:db/changelog/db.changelog-master.yaml
+spring.liquibase.enabled=true
 
 # Pagination Settings
 app.pagination.min-page-size=1
