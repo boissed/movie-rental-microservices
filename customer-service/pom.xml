@@ -163,16 +163,16 @@
                 <configuration>
                     <jdbc>
                         <driver>org.mariadb.jdbc.Driver</driver>
-                        <url>jdbc:mariadb://localhost:3306/sakila</url>
+                        <url>jdbc:mariadb://localhost:3306/customer_db</url>
                         <user>spring_user</user>
                         <password>.scTF6Lf`NIY2==g</password>
                     </jdbc>
                     <generator>
                         <database>
                             <name>org.jooq.meta.mariadb.MariaDBDatabase</name>
-                            <includes>.*</includes>
+                            <includes>customer|address|city|country</includes>
                             <excludes/>
-                            <inputSchema>sakila</inputSchema>
+                            <inputSchema>customer_db</inputSchema>
                         </database>
                         <target>
                             <packageName>com.example.customerservice.jooq</packageName>
