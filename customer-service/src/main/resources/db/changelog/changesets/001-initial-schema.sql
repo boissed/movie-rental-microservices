@@ -1,6 +1,6 @@
 --liquibase formatted sql
 
---changeset author:customer-service id:001-create-country-table
+--changeset developer:001-create-country-table
 CREATE TABLE country
 (
     country_id  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -8,7 +8,7 @@ CREATE TABLE country
     last_update TIMESTAMP DEFAULT CURRENT_TIMESTAMP() NOT NULL ON UPDATE CURRENT_TIMESTAMP()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
---changeset author:customer-service id:002-create-city-table
+--changeset developer:002-create-city-table
 CREATE TABLE city
 (
     city_id     INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -22,7 +22,7 @@ CREATE TABLE city
 
 CREATE INDEX idx_fk_country_id ON city (country_id);
 
---changeset author:customer-service id:003-create-address-table
+--changeset developer:003-create-address-table
 CREATE TABLE address
 (
     address_id  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -40,7 +40,7 @@ CREATE TABLE address
 
 CREATE INDEX idx_fk_city_id ON address (city_id);
 
---changeset author:customer-service id:004-create-customer-table
+--changeset developer:004-create-customer-table
 CREATE TABLE customer
 (
     customer_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

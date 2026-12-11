@@ -1,4 +1,6 @@
---changeset author:customer-service id:005-seed-country-data
+--liquibase formatted sql
+
+--changeset developer:005-seed-country-data
 INSERT INTO country (country_id, country, last_update) VALUES (1, 'Afghanistan', '2006-02-15 04:44:00');
 INSERT INTO country (country_id, country, last_update) VALUES (2, 'Algeria', '2006-02-15 04:44:00');
 INSERT INTO country (country_id, country, last_update) VALUES (3, 'American Samoa', '2006-02-15 04:44:00');
@@ -109,7 +111,7 @@ INSERT INTO country (country_id, country, last_update) VALUES (107, 'Yemen', '20
 INSERT INTO country (country_id, country, last_update) VALUES (108, 'Yugoslavia', '2006-02-15 04:44:00');
 INSERT INTO country (country_id, country, last_update) VALUES (109, 'Zambia', '2006-02-15 04:44:00');
 
---changeset author:customer-service id:006-seed-city-data
+--changeset developer:006-seed-city-data
 INSERT INTO city (city_id, city, country_id, last_update) VALUES (1, 'A Corua (La Corua)', 87, '2006-02-15 04:45:25');
 INSERT INTO city (city_id, city, country_id, last_update) VALUES (2, 'Abha', 82, '2006-02-15 04:45:25');
 INSERT INTO city (city_id, city, country_id, last_update) VALUES (3, 'Abu Dhabi', 101, '2006-02-15 04:45:25');
@@ -711,7 +713,7 @@ INSERT INTO city (city_id, city, country_id, last_update) VALUES (598, 'Zhezqazg
 INSERT INTO city (city_id, city, country_id, last_update) VALUES (599, 'Zhoushan', 23, '2006-02-15 04:45:25');
 INSERT INTO city (city_id, city, country_id, last_update) VALUES (600, 'Ziguinchor', 83, '2006-02-15 04:45:25');
 
---changeset author:customer-service id:007-seed-address-data
+--changeset developer:007-seed-address-data
 INSERT INTO address (address_id, address, address2, district, city_id, postal_code, phone, last_update) VALUES (1, '47 MySakila Drive', null, ' ', 300, null, ' ', '2006-02-15 04:45:30');
 INSERT INTO address (address_id, address, address2, district, city_id, postal_code, phone, last_update) VALUES (2, '28 MySQL Boulevard', null, ' ', 576, null, ' ', '2006-02-15 04:45:30');
 INSERT INTO address (address_id, address, address2, district, city_id, postal_code, phone, last_update) VALUES (3, '23 Workhaven Lane', null, ' ', 300, null, ' ', '2006-02-15 04:45:30');
@@ -1318,7 +1320,7 @@ INSERT INTO address (address_id, address, address2, district, city_id, postal_co
 INSERT INTO address (address_id, address, address2, district, city_id, postal_code, phone, last_update) VALUES (606, '6654 Av De Monts', '', 'Sud Ouest', 179, 'h4e2t2', '111-222-3333', '2026-09-08 18:05:02');
 INSERT INTO address (address_id, address, address2, district, city_id, postal_code, phone, last_update) VALUES (607, '6654 Av De Monts', '', 'Sud Ouest', 179, 'h4e2t2', '111-222-3333', '2026-09-19 15:42:03');
 
---changeset author:customer-service id:008-seed-customer-data
+--changeset developer:008-seed-customer-data
 INSERT INTO customer (customer_id, store_id, first_name, last_name, email, address_id, active, create_date, last_update) VALUES (1, 1, 'MARY', 'SMITH', 'MARY.SMITH@sakilacustomer.org', 5, 1, '2006-02-14 22:04:36', '2006-02-15 04:57:20');
 INSERT INTO customer (customer_id, store_id, first_name, last_name, email, address_id, active, create_date, last_update) VALUES (2, 1, 'PATRICIA', 'JOHNSON', 'PATRICIA.JOHNSON@sakilacustomer.org', 6, 1, '2006-02-14 22:04:36', '2006-02-15 04:57:20');
 INSERT INTO customer (customer_id, store_id, first_name, last_name, email, address_id, active, create_date, last_update) VALUES (3, 1, 'LINDA', 'WILLIAMS', 'LINDA.WILLIAMS@sakilacustomer.org', 7, 1, '2006-02-14 22:04:36', '2006-02-15 04:57:20');
