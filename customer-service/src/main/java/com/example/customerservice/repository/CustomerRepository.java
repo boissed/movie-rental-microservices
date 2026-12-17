@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,9 +19,6 @@ import static com.example.customerservice.jooq.Tables.ADDRESS;
 import static com.example.customerservice.jooq.Tables.CITY;
 import static com.example.customerservice.jooq.Tables.COUNTRY;
 import static com.example.customerservice.jooq.Tables.CUSTOMER;
-import static com.example.customerservice.jooq.Tables.FILM;
-import static com.example.customerservice.jooq.Tables.INVENTORY;
-import static com.example.customerservice.jooq.Tables.RENTAL;
 
 @Repository
 @RequiredArgsConstructor
@@ -156,7 +154,6 @@ public class CustomerRepository {
         return sortFields;
     }
 
-
     public Integer insertAddress(CreateAddressRequestDto addressDto) {
         var record = dsl.insertInto(ADDRESS)
                 .set(ADDRESS.ADDRESS_, addressDto.address())
@@ -171,7 +168,6 @@ public class CustomerRepository {
 
         return record != null && record.value1() != null ? record.value1().intValue() : null;
     }
-
 
     public Integer insertCustomer(CreateCustomerRequestDto customerDto, Integer addressId) {
         var record = dsl.insertInto(CUSTOMER)
@@ -189,35 +185,11 @@ public class CustomerRepository {
         return record != null && record.value1() != null ? record.value1().intValue() : null;
     }
 
-
     public List<ActiveRentalDto> findActiveRentalsByCustomerId(Integer customerId) {
-        return dsl.select(
-                        RENTAL.RENTAL_ID,
-                        RENTAL.RENTAL_DATE,
-                        RENTAL.INVENTORY_ID,
-                        FILM.FILM_ID,
-                        FILM.TITLE,
-                        RENTAL.RETURN_DATE
-                )
-                .from(RENTAL)
-                .join(INVENTORY).on(RENTAL.INVENTORY_ID.eq(INVENTORY.INVENTORY_ID))
-                .join(FILM).on(INVENTORY.FILM_ID.eq(FILM.FILM_ID))
-                .where(RENTAL.CUSTOMER_ID.eq(UInteger.valueOf(customerId)))
-                .and(RENTAL.RETURN_DATE.isNull())
-                .orderBy(RENTAL.RENTAL_DATE.desc())
-                .fetch(record -> {
-                    var rentalIdVal = record.get(RENTAL.RENTAL_ID);
-                    var inventoryIdVal = record.get(RENTAL.INVENTORY_ID);
-                    var filmIdVal = record.get(FILM.FILM_ID);
-
-                    return ActiveRentalDto.builder()
-                            .rentalId(rentalIdVal != null ? rentalIdVal.intValue() : null)
-                            .rentalDate(record.get(RENTAL.RENTAL_DATE))
-                            .inventoryId(inventoryIdVal != null ? inventoryIdVal.intValue() : null)
-                            .filmId(filmIdVal != null ? filmIdVal.intValue() : null)
-                            .filmTitle(record.get(FILM.TITLE))
-                            .returnDate(record.get(RENTAL.RETURN_DATE))
-                            .build();
-                });
+        // TODO: Database-per-service decoupling:
+        // 'rental', 'inventory', and 'film' tables belong to rental-service and film-service.
+        // Once rental-service migration is complete, replace this placeholder with an HTTP client call
+        // (e.g. RestClient / WebClient / Feign) to rental-service: GET /api/rentals?customerId={customerId}&active=true
+        return Collections.emptyList();
     }
 }
