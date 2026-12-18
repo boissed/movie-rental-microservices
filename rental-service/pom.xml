@@ -99,6 +99,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
+        <!-- Liquibase for Database Migrations -->
+        <dependency>
+            <groupId>org.liquibase</groupId>
+            <artifactId>liquibase-core</artifactId>
+        </dependency>
         <!-- project common setting for jOOQ, Pagination, OpenApi -->
         <dependency>
             <groupId>com.example</groupId>
@@ -171,16 +176,16 @@
                 <configuration>
                     <jdbc>
                         <driver>org.mariadb.jdbc.Driver</driver>
-                        <url>jdbc:mariadb://localhost:3306/sakila</url>
+                        <url>jdbc:mariadb://localhost:3306/rental_db</url>
                         <user>spring_user</user>
                         <password>.scTF6Lf`NIY2==g</password>
                     </jdbc>
                     <generator>
                         <database>
                             <name>org.jooq.meta.mariadb.MariaDBDatabase</name>
-                            <includes>.*</includes>
+                            <includes>inventory|rental</includes>
                             <excludes/>
-                            <inputSchema>sakila</inputSchema>
+                            <inputSchema>rental_db</inputSchema>
                         </database>
                         <target>
                             <packageName>com.example.rentalservice.jooq</packageName>
