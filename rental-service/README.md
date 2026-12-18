@@ -16,6 +16,44 @@ A Spring Boot microservice responsible for handling rental transactions, process
 
 ---
 
+## 🏗️ Infrastructure & Prerequisites
+
+### 1. MariaDB (Isolated Rental Database)
+* **Port**: `3306`
+* **Database**: `rental_db`
+* **Tables Owned**: `inventory`, `rental`
+
+### 2. RabbitMQ (Docker)
+
+> **Important**: **Docker Desktop must be running** on your system for both Docker Desktop UI and CLI commands inside IntelliJ to work.
+
+#### Option A: Managing via Docker Desktop UI
+* Open **Docker Desktop** ➔ Go to **Containers**.
+* Locate the `rabbitmq` container and click the **Start (▶)** or **Stop (⏹)** button.
+
+#### Option B: Managing via IntelliJ Terminal (CLI)
+```bash
+# Start the existing RabbitMQ container
+docker start rabbitmq
+
+# Stop the container
+docker stop rabbitmq
+
+# View RabbitMQ logs
+docker logs -f rabbitmq
+```
+
+*(First time setup only, if container does not exist yet)*:
+```bash
+docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+```
+
+* **AMQP Port**: `5672`
+* **Management UI**: [http://localhost:15672](http://localhost:15672)
+* **Default Credentials**: Username `guest` / Password `guest`
+
+---
+
 ## ⚙️ Configuration & Port
 
 * **Default Port**: `8082`
@@ -210,12 +248,15 @@ You can test the endpoints using:
 ## 🛠️ How to Run & Build
 
 ```bash
-# Generate JOOQ metamodel classes against rental_db
+# 1. Start RabbitMQ (Docker Desktop must be running)
+docker start rabbitmq
+
+# 2. Generate JOOQ metamodel classes against rental_db
 mvn jooq-codegen:generate
 
-# Run tests
+# 3. Run tests
 mvn test
 
-# Start the service locally (Liquibase will auto-migrate schema on boot)
+# 4. Start the service locally (Liquibase will auto-migrate schema on boot)
 mvn spring-boot:run
 ```
