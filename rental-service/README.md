@@ -4,7 +4,7 @@ A Spring Boot microservice responsible for handling rental transactions, process
 
 ---
 
-## 📌 Features
+##  Features
 
 * **Database-per-Service Isolation**: Completely decoupled from other services with its own dedicated database (`rental_db`).
 * **Automated Database Migrations**: Uses **Liquibase** for version-controlled schema evolution and seed data (`inventory`, `rental`).
@@ -16,7 +16,7 @@ A Spring Boot microservice responsible for handling rental transactions, process
 
 ---
 
-## 🏗️ Infrastructure & Prerequisites
+## ️ Infrastructure & Prerequisites
 
 ### 1. MariaDB (Isolated Rental Database)
 * **Port**: `3306`
@@ -94,7 +94,7 @@ app.rabbitmq.routing-key.rental-returned=rental.returned
 
 ---
 
-## 🚀 API Endpoints
+##  API Endpoints
 
 ### 1. Create a New Rental
 Creates a new rental record for available inventory and publishes a `rental.created` event to RabbitMQ.
@@ -150,10 +150,20 @@ Fetches paginated rental records associated with a specific customer with sortin
 
 * **URL**: `GET /api/rentals/customer/{customerId}`
 * **Query Parameters**:
-    * `page` (optional, default: `1`, minimum: `1`): Page number (1-based)
-    * `size` (optional, default: `20`, min: `1`, max: `100`): Items per page
+    * `page` (optional, default: `1`, minimum: `1`): Page number (1-based).
+    * `size` (optional, default: `20`, min: `1`, max: `100`): Items per page.
     * `sort` (optional, default: `rentalId,asc`): Sorting criteria (`property,(asc|desc)`).  
       *Supported sort fields*: `rentalId`, `rentalDate`, `returnDate`, `inventoryId`, `customerId`, `staffId`.
+
+#### How 1-Indexed Pagination & Database Offsets Work:
+1. **Client / Frontend Perspective (1-Indexed):** Clients (React, cURL, Postman) request pages starting from `page=1`. Requests with `page=0` or negative numbers are rejected.
+2. **Spring MVC Resolution (`spring.data.web.pageable.one-indexed-parameters=true`):** Spring automatically translates incoming 1-based parameter `page=1` into internal 0-based `Pageable.getPageNumber() == 0`.
+3. **Database Query (SQL Offset Calculation):** In `RentalService` and `RentalRepository`, the database offset is calculated as `offset = pageNumber * pageSize`:
+   * **Page 1 (`page=1`):** `offset = 0 * 20 = 0` ➔ fetches records `1` to `20`.
+   * **Page 2 (`page=2`):** `offset = 1 * 20 = 20` ➔ fetches records `21` to `40`.
+4. **Response Metadata:** The API wraps results in `PagedResponse` and returns `pagination.page` as 1-indexed (e.g. `1`, `2`, `3`).
+5. **Frontend (e.g., React / UI) Best Practices:** The UI simply sends human-readable page numbers (`1`, `2`, `3...`) to the API and renders `data` and `pagination` directly without needing manual offset conversions.
+
 * **Example Request**:
 ```bash
 curl "http://localhost:8082/api/rentals/customer/1?page=1&size=2&sort=rentalDate,desc"
@@ -190,7 +200,7 @@ curl "http://localhost:8082/api/rentals/customer/1?page=1&size=2&sort=rentalDate
 
 ---
 
-## 📬 RabbitMQ Event Contracts
+##  RabbitMQ Event Contracts
 
 Events are published to the `TopicExchange` **`rental-events`**.
 
@@ -227,7 +237,7 @@ Events are published to the `TopicExchange` **`rental-events`**.
 
 ---
 
-## 📖 Swagger / OpenAPI Documentation
+##  Swagger / OpenAPI Documentation
 
 Once the service is running, explore and test the endpoints via Swagger UI:
 
@@ -236,7 +246,7 @@ Once the service is running, explore and test the endpoints via Swagger UI:
 
 ---
 
-## 🧪 API Testing
+##  API Testing
 
 You can test the endpoints using:
 * **cURL**: Using the command-line examples listed above.
@@ -245,7 +255,7 @@ You can test the endpoints using:
 
 ---
 
-## 🛠️ How to Run & Build
+## ️ How to Run & Build
 
 ```bash
 # 1. Start RabbitMQ (Docker Desktop must be running)
