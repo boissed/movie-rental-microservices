@@ -1,7 +1,7 @@
 # Common Config Library
 
 Part of the **movie-rental-microservices** architecture.  
-A shared Java library that provides centralized auto-configuration, standard pagination resolvers, OpenAPI customizers, and jOOQ settings across all microservices (`film-service`, `rental-service`, etc.).
+A shared Java library that provides centralized auto-configuration, standard pagination resolvers, OpenAPI customizers, and jOOQ settings across all microservices (`film-service`, `customer-service`, `rental-service`, etc.).
 
 ---
 
@@ -19,20 +19,83 @@ A shared Java library that provides centralized auto-configuration, standard pag
 ## Features & Capabilities
 
 1. **Spring Boot Auto-Configuration:**
-    - Plug-and-play integration using Spring Boot 3's `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
-    - Automatically registers shared beans without needing manual `@ComponentScan` or `@Import` in consuming services.
+   - Plug-and-play integration using Spring Boot 3's `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
+   - Automatically registers shared beans without needing manual `@ComponentScan` or `@Import` in consuming services.
 
-2. **1-Based Pagination & Size Validation:**
-    - Enforces 1-indexed pagination (`page=1` instead of `0`).
-    - Validates `minPageSize` and `maxPageSize` limits before delegating to Spring's resolution.
-    - Configurable fallback sorting and page size per microservice.
+2. **1-Based Pagination & Boundary Validation:**
+   - Enforces 1-indexed pagination (`page=1` instead of `0`) across all paginated endpoints.
+   - Validates `page >= 1` and bounds `size` between `minPageSize` and `maxPageSize`.
+   - Rejects invalid formats or negative numbers with descriptive HTTP `400 Bad Request` messages.
 
 3. **Standardized OpenAPI / Swagger UI Setup:**
-    - Customizes OpenAPI schema definitions dynamically for paginated endpoints.
-    - Configurable service metadata (title, version, description) via `application.properties`.
+   - Customizes OpenAPI schema definitions dynamically for paginated endpoints to reflect 1-indexed parameters.
+   - Configurable service metadata (title, version, description) via `application.properties`.
 
 4. **Optimized jOOQ Configuration:**
-    - Preconfigures type-safe Java Record mapping, query logging, and schema rendering behavior.
+   - Preconfigures type-safe Java Record mapping, query logging, and schema rendering behavior.
+
+---
+
+## Deep Dive: How 1-Indexed Pagination Works
+
+All microservices in this project use 1-indexed pagination (where page `1` represents the first page) while relational databases (MariaDB) require 0-based `OFFSET` calculations. 
+
+`common-config` handles this translation and validation transparently through **`ValidatingPageableResolver`** and **`PageableConfiguration`**.
+
+### 1. End-to-End Request Lifecycle
+
+```
+HTTP Request: GET /api/rentals/customer/1?page=1&size=20
+                            │
+                            ▼
+              [ Spring MVC DispatcherServlet ]
+                            │
+                            ▼
+           [ ValidatingPageableResolver.java ]
+  1. Validates that 'page' is an integer and >= 1 (rejects page <= 0 with 400 Bad Request)
+  2. Validates that 'size' is between minPageSize (1) and maxPageSize (100)
+  3. Translates 1-based page parameter to 0-based Pageable (page 1 -> pageNumber 0)
+                            │
+                            ▼ (Injects Spring Data Pageable)
+          [ Microservice Controller (e.g. RentalController) ]
+                            │
+                            ▼
+           [ Microservice Service (e.g. RentalService) ]
+  Calculates database offset: offset = pageable.getPageNumber() * pageSize
+  (For page=1: offset = 0 * 20 = 0)
+                            │
+                            ▼
+            [ jOOQ Repository -> MariaDB Query ]
+  SELECT * FROM rental WHERE customer_id = 1 LIMIT 20 OFFSET 0
+                            │
+                            ▼
+              [ PagedResponse<T> JSON Response ]
+  {
+    "data": [...],
+    "pagination": { "page": 1, "size": 20, "total": 32, "totalPages": 2 }
+  }
+```
+
+---
+
+### 2. Validation & Boundary Enforcement Rules
+
+| Scenario | Input | `ValidatingPageableResolver` Behavior | HTTP Status / Message |
+|---|---|---|---|
+| **Valid first page** | `?page=1&size=20` | Resolves to internal `pageNumber = 0`, `size = 20` | `200 OK` |
+| **Valid second page** | `?page=2&size=20` | Resolves to internal `pageNumber = 1`, `size = 20` | `200 OK` |
+| **Invalid page zero** | `?page=0` | Throws `IllegalArgumentException("Page must be at least 1")` | `400 BAD REQUEST` |
+| **Negative page** | `?page=-1` | Throws `IllegalArgumentException("Page must be at least 1")` | `400 BAD REQUEST` |
+| **Non-numeric page** | `?page=abc` | Throws `IllegalArgumentException("Page must be a valid number")` | `400 BAD REQUEST` |
+| **Page size too small** | `?size=0` | Throws `IllegalArgumentException("Size must be at least 1")` | `400 BAD REQUEST` |
+| **Page size too large** | `?size=500` | Throws `IllegalArgumentException("Size must not exceed 100")` | `400 BAD REQUEST` |
+| **Omitted parameters** | *(no params)* | Applies fallback defaults: page 1, default size (20), default sort | `200 OK` |
+
+---
+
+### 3. Frontend / API Consumer Best Practices
+* **No Client-Side Math**: Web frontends (e.g., React, Vue, Angular), mobile apps, or API consumers (Postman, cURL) simply send natural page numbers: `page=1`, `page=2`, etc.
+* **Response Reflection**: The response metadata's `pagination.page` always reflects the 1-based index matching user expectations.
 
 ---
 
@@ -40,8 +103,15 @@ A shared Java library that provides centralized auto-configuration, standard pag
 
 ### 1. Add Dependency to Microservice POM
 
-Add `common-config` to the `pom.xml` of your microservice (e.g., `film-service`, `rental-service`):
+Add `common-config` to the `pom.xml` of your microservice (e.g., `film-service`, `customer-service`, `rental-service`):
 
+```xml
+<dependency>
+    <groupId>com.example</groupId>
+    <artifactId>common-config</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+</dependency>
+```
 
 ---
 
@@ -66,41 +136,36 @@ Consuming microservices can customize their pagination constraints, default sort
 
 ## Example Service Configurations
 
-### In `film-service/src/main/resources/application.properties`
-
-# Pagination
-```markdown
-app.pagination.min-page-size=1
-app.pagination.max-page-size=100
-app.pagination.default-page-size=20
-app.pagination.default-sort-property=filmId
-app.pagination.default-sort-direction=ASC
-```
-
-# OpenAPI Metadata
-```markdown
-app.openapi.title=Film Service API
-app.openapi.version=1.0
-app.openapi.description=RESTful API for managing films and actors
-```
-
 ### In `rental-service/src/main/resources/application.properties`
-
+```properties
 # Pagination
-```markdown
 app.pagination.min-page-size=1
 app.pagination.max-page-size=100
 app.pagination.default-page-size=20
 app.pagination.default-sort-property=rentalId
 app.pagination.default-sort-direction=ASC
-```
 
 # OpenAPI Metadata
-```markdown
 app.openapi.title=Rental Service API
 app.openapi.version=1.0
 app.openapi.description=RESTful API for managing rentals and customer transactions
 ```
+
+### In `customer-service/src/main/resources/application.properties`
+```properties
+# Pagination
+app.pagination.min-page-size=1
+app.pagination.max-page-size=100
+app.pagination.default-page-size=20
+app.pagination.default-sort-property=customerId
+app.pagination.default-sort-direction=ASC
+
+# OpenAPI Metadata
+app.openapi.title=Customer Service API
+app.openapi.version=1.0
+app.openapi.description=RESTful API for managing customers and addresses
+```
+
 ---
 
 ## Module Structure
@@ -121,4 +186,7 @@ app.openapi.description=RESTful API for managing rentals and customer transactio
 
 To compile and install `common-config` into your local Maven repository:
 
-`mvn clean install`
+```bash
+mvn clean install
+```
+```
