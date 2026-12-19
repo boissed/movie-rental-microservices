@@ -42,7 +42,8 @@ All microservices in this project use 1-indexed pagination (where page `1` repre
 
 `common-config` handles this translation and validation transparently through **`ValidatingPageableResolver`** and **`PageableConfiguration`**.
 
-### 1. End-to-End Request Lifecycle example with rental-service on `GET /api/rentals/customer/{customerId}`
+### 1. End-to-End Request Lifecycle
+*Example illustrated with `rental-service` on `GET /api/rentals/customer/{customerId}`:*
 
 #### A. Success Flow (Happy Path)
 
