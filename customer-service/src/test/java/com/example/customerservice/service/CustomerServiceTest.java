@@ -1,5 +1,7 @@
 package com.example.customerservice.service;
 
+import com.example.customerservice.client.RentalClient;
+import com.example.customerservice.client.dto.RentalItemResponse;
 import com.example.customerservice.dto.ActiveRentalDto;
 import com.example.customerservice.dto.AddressDto;
 import com.example.customerservice.dto.CreateAddressRequestDto;
@@ -19,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,6 +35,9 @@ class CustomerServiceTest {
 
     @Mock
     private CustomerRepository customerRepository;
+
+    @Mock
+    private RentalClient rentalClient;
 
     @InjectMocks
     private CustomerService customerService;
@@ -348,7 +354,7 @@ class CustomerServiceTest {
                 () -> customerService.createCustomer(requestDto)
         );
 
-        assertEquals("Created customer with ID 100 could not be retrieved", exception.getMessage());
+        assertEquals("Customer with ID 100 was not found", exception.getMessage());
         verify(customerRepository).cityExists(1);
         verify(customerRepository).insertAddress(addressRequest);
         verify(customerRepository).insertCustomer(requestDto, createdAddressId);
@@ -360,30 +366,44 @@ class CustomerServiceTest {
     // ==========================================
 
     @Test
-    void getActiveRentalsByCustomerId_WhenCustomerExists_ReturnsActiveRentals() {
+    void getActiveRentalsByCustomerId_WhenCustomerExists_FiltersAndReturnsOnlyActiveRentals() {
         // Arrange
         Integer customerId = 1;
-        List<ActiveRentalDto> expectedRentals = List.of(
-                ActiveRentalDto.builder()
-                        .rentalId(101)
-                        .rentalDate(LocalDateTime.of(2026, 1, 15, 10, 0))
-                        .inventoryId(1)
-                        .filmId(10)
-                        .filmTitle("Movie A")
-                        .returnDate(null)
-                        .build(),
-                ActiveRentalDto.builder()
-                        .rentalId(102)
-                        .rentalDate(LocalDateTime.of(2026, 1, 16, 11, 0))
-                        .inventoryId(2)
-                        .filmId(20)
-                        .filmTitle("Movie B")
-                        .returnDate(null)
-                        .build()
-        );
+        LocalDateTime now = LocalDateTime.now();
+
+        RentalItemResponse activeRental1 = RentalItemResponse.builder()
+                .rentalId(101)
+                .rentalDate(now.minusDays(2))
+                .inventoryId(1)
+                .customerId(customerId)
+                .filmId(10)
+                .filmTitle("Movie A")
+                .returnDate(null) // Active
+                .build();
+
+        RentalItemResponse returnedRental = RentalItemResponse.builder()
+                .rentalId(102)
+                .rentalDate(now.minusDays(5))
+                .inventoryId(2)
+                .customerId(customerId)
+                .filmId(20)
+                .filmTitle("Movie B")
+                .returnDate(now.minusDays(1)) // Returned
+                .build();
+
+        RentalItemResponse activeRental2 = RentalItemResponse.builder()
+                .rentalId(103)
+                .rentalDate(now.minusHours(3))
+                .inventoryId(3)
+                .customerId(customerId)
+                .filmId(30)
+                .filmTitle("Movie C")
+                .returnDate(null) // Active
+                .build();
 
         when(customerRepository.existsById(customerId)).thenReturn(true);
-        when(customerRepository.findActiveRentalsByCustomerId(customerId)).thenReturn(expectedRentals);
+        when(rentalClient.getRentalsByCustomerId(customerId))
+                .thenReturn(List.of(activeRental1, returnedRental, activeRental2));
 
         // Act
         List<ActiveRentalDto> result = customerService.getActiveRentalsByCustomerId(customerId);
@@ -393,9 +413,31 @@ class CustomerServiceTest {
         assertEquals(2, result.size());
         assertEquals(101, result.get(0).rentalId());
         assertEquals("Movie A", result.get(0).filmTitle());
+        assertNull(result.get(0).returnDate());
+        assertEquals(103, result.get(1).rentalId());
+        assertEquals("Movie C", result.get(1).filmTitle());
+        assertNull(result.get(1).returnDate());
 
         verify(customerRepository).existsById(customerId);
-        verify(customerRepository).findActiveRentalsByCustomerId(customerId);
+        verify(rentalClient).getRentalsByCustomerId(customerId);
+    }
+
+    @Test
+    void getActiveRentalsByCustomerId_WhenCustomerHasNoRentals_ReturnsEmptyList() {
+        // Arrange
+        Integer customerId = 2;
+        when(customerRepository.existsById(customerId)).thenReturn(true);
+        when(rentalClient.getRentalsByCustomerId(customerId)).thenReturn(Collections.emptyList());
+
+        // Act
+        List<ActiveRentalDto> result = customerService.getActiveRentalsByCustomerId(customerId);
+
+        // Assert
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+
+        verify(customerRepository).existsById(customerId);
+        verify(rentalClient).getRentalsByCustomerId(customerId);
     }
 
     @Test
@@ -412,6 +454,6 @@ class CustomerServiceTest {
 
         assertEquals("Customer with ID 999 was not found", exception.getMessage());
         verify(customerRepository).existsById(customerId);
-        verify(customerRepository, never()).findActiveRentalsByCustomerId(anyInt());
+        verifyNoInteractions(rentalClient);
     }
 }
