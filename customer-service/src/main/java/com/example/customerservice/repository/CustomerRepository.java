@@ -11,7 +11,6 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -183,13 +182,5 @@ public class CustomerRepository {
                 .fetchOne();
 
         return record != null && record.value1() != null ? record.value1().intValue() : null;
-    }
-
-    public List<ActiveRentalDto> findActiveRentalsByCustomerId(Integer customerId) {
-        // TODO: Database-per-service decoupling:
-        // 'rental', 'inventory', and 'film' tables belong to rental-service and film-service.
-        // Once rental-service migration is complete, replace this placeholder with an HTTP client call
-        // (e.g. RestClient / WebClient / Feign) to rental-service: GET /api/rentals?customerId={customerId}&active=true
-        return Collections.emptyList();
     }
 }
