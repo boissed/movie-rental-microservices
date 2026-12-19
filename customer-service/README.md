@@ -1,6 +1,6 @@
 # Customer Service
 
-A Spring Boot microservice responsible for managing customer profiles, customer registration, address details, and tracking active customer rentals using **JOOQ** and **Liquibase** over an isolated **customer_db** MariaDB database.
+A Spring Boot microservice responsible for managing customer profiles, customer registration, address details, and tracking active customer rentals using **JOOQ**, **Liquibase**, and **Spring RestClient** over an isolated **customer_db** MariaDB database.
 
 ---
 
@@ -11,7 +11,7 @@ A Spring Boot microservice responsible for managing customer profiles, customer 
 * **Customer Catalog with 1-Based Pagination**: Fetch customer profiles with customizable page number, page size, and dynamic sorting.
 * **Full Customer Profile & Address Lookup**: Comprehensive customer details joined with their address, city, and country.
 * **Customer Registration**: Transactional creation of customer profiles and associated address entities.
-* **Active Rentals Integration Endpoint**: Endpoint dedicated to active customer rentals (prepared for inter-service communication with `rental-service`).
+* **Inter-Service Active Rentals Lookup**: Integrates with `rental-service` via synchronous **Spring `RestClient`** to retrieve customer rentals.
 * **Type-Safe SQL via JOOQ**: DSL queries with compile-time safety across `customer`, `address`, `city`, and `country`.
 * **API Documentation**: Interactive Swagger/OpenAPI documentation.
 
@@ -24,8 +24,12 @@ A Spring Boot microservice responsible for managing customer profiles, customer 
 * **Tables Owned**: `customer`, `address`, `city`, `country`
 * **Database Migration**: Liquibase (`src/main/resources/db/changelog/db.changelog-master.yaml`)
 
-### Database Configuration (`application.properties`)
+### Key Properties (`application.properties`)
 ```properties
+server.port=8083
+spring.application.name=customer-service
+
+# Database Configuration
 spring.datasource.url=jdbc:mariadb://localhost:3306/customer_db
 spring.datasource.username=spring_user
 spring.datasource.password=your_password
@@ -34,14 +38,56 @@ spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
 # Liquibase Settings
 spring.liquibase.change-log=classpath:db/changelog/db.changelog-master.yaml
 spring.liquibase.enabled=true
+
+# Inter-Service Communication
+app.services.rental-service.url=http://localhost:8082
+
+# Pagination Settings
+app.pagination.min-page-size=1
+app.pagination.max-page-size=100
+app.pagination.default-page-size=20
+app.pagination.default-sort-property=customerId
+app.pagination.default-sort-direction=ASC
 ```
 
-### Pagination Defaults (`application.properties`)
-* `app.pagination.min-page-size`: `1`
-* `app.pagination.max-page-size`: `100`
-* `app.pagination.default-page-size`: `20`
-* `app.pagination.default-sort-property`: `customerId`
-* `app.pagination.default-sort-direction`: `ASC`
+---
+
+## 🏛️ Inter-Service Architecture (`RestClient`)
+
+To maintain clean database boundaries, `customer-service` never queries rental or inventory tables directly. Active rentals are fetched via inter-service HTTP communication:
+
+```
+Client (Postman/UI)
+        │
+        ▼
+[ customer-service ] (Port 8083)
+  1. Validates customer exists in `customer_db` (throws 404 if missing).
+  2. Calls `RentalClient` (Spring 6 `RestClient`).
+        │
+        ▼ (HTTP GET http://localhost:8082/api/rentals/customer/{id})
+[ rental-service ] (Port 8082)
+  3. Returns customer rentals payload (with film metadata).
+        │
+        ▼
+[ customer-service ]
+  4. Filters for active items (`returnDate == null`).
+  5. Returns `List<ActiveRentalDto>` to the caller.
+```
+
+### Downstream Error Handling Matrix
+
+| Downstream Scenario | Behavior in `RentalClient` / `CustomerService` | Resulting HTTP Status |
+|---|---|---|
+| `200 OK` (with active rentals) | Deserializes array, filters `returnDate == null` | `200 OK` (List of active rentals) |
+| `200 OK` (empty `[]`) | Deserializes empty list | `200 OK` (`[]`) |
+| `404 NOT FOUND` | Interpreted as no rental history for existing customer | `200 OK` (`[]`) |
+| `400 BAD REQUEST` | Caught as client error, wrapped in runtime exception | `500 INTERNAL SERVER ERROR` |
+| `500 INTERNAL SERVER ERROR` | Caught as downstream outage, wrapped in runtime exception | `500 INTERNAL SERVER ERROR` |
+| Connection Refused / Timeout | Caught as `ResourceAccessException`, wrapped in runtime exception | `500 INTERNAL SERVER ERROR` |
+
+### Criticality & Resilience Design
+* **Query / Read Calls (`GET` active rentals):** Idempotent and safe. Default JVM connection and read behaviors are leveraged with central exception wrapping by `@RestControllerAdvice`.
+* **Transactional / Financial Calls (Future/Payment operations):** Require strict idempotency keys, circuit breakers (e.g. Resilience4j), dedicated retry budgets, and distributed transaction patterns (Saga / Outbox).
 
 ---
 
@@ -177,7 +223,7 @@ curl -X POST http://localhost:8083/api/customers \
 ---
 
 ### 4. Get Active Customer Rentals
-Retrieves all currently active (unreturned) rentals for a specific customer.
+Retrieves all currently active (unreturned) rentals for a specific customer by querying `rental-service`.
 
 * **URL**: `GET /api/customers/{id}/active-rentals`
 * **Example Request**:
@@ -200,15 +246,6 @@ curl http://localhost:8083/api/customers/1/active-rentals
 
 ---
 
-## 🔄 Architecture & Migration Status (TODO)
-
-* **Inter-Service Communication (`rental-service`)**:
-  * In the monolithic Sakila database, active rentals were obtained via cross-table SQL joins (`rental` ➔ `inventory` ➔ `film`).
-  * In this decoupled microservices architecture, `customer_db` only owns `customer`, `address`, `city`, and `country`.
-  * **TODO**: Once `rental-service` migration is completed, replace the temporary repository placeholder in `findActiveRentalsByCustomerId` with an HTTP client call (`RestClient` / `WebClient`) targeting `rental-service` (`GET /api/rentals?customerId={id}&active=true`).
-
----
-
 ## 📖 Swagger / OpenAPI Documentation
 
 Once the service is running, explore and test the endpoints via Swagger UI:
@@ -223,7 +260,7 @@ Once the service is running, explore and test the endpoints via Swagger UI:
 You can test the endpoints using:
 * **cURL**: Using the command-line examples listed above.
 * **Swagger UI**: Interactive UI at [http://localhost:8083/swagger-ui.html](http://localhost:8083/swagger-ui.html).
-* **Postman**: Send HTTP requests directly to `http://localhost:8083/api/...` (e.g., `GET http://localhost:8083/api/customers?page=1&size=10`).
+* **Postman**: Send HTTP requests directly to `http://localhost:8083/api/...` (e.g., `GET http://localhost:8083/api/customers/1/active-rentals`).
 
 ---
 
