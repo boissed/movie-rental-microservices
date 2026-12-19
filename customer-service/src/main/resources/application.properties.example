@@ -25,5 +25,8 @@ app.openapi.title=Customer Service API
 app.openapi.version=1.0
 app.openapi.description=RESTful API for managing customers and their rentals
 
+# Inter-Service Communication
+app.services.rental-service.url=http://localhost:8082
+
 # Tell Spring Data Web that parameters are 1-indexed (SpringDoc reads this)
 spring.data.web.pageable.one-indexed-parameters=true
