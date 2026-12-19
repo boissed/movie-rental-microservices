@@ -76,6 +76,25 @@ Client (Postman/UI)
 
 ---
 
+### Component Design & Responsibilities
+
+The inter-service HTTP integration is cleanly decoupled into dedicated layers:
+
+1. **`RestClientConfig` (`@Configuration`)**:
+   * Leverages Spring Boot's prototype `RestClient.Builder` auto-configuration, inheriting standardized message converters (`MappingJackson2HttpMessageConverter`), default headers, and JVM connection factories.
+   * Defines a dedicated, named `RestClient` bean configured with the downstream `rental-service` base URL from properties (`app.services.rental-service.url`).
+   * Scalable pattern: Allows adding additional downstream client beans (`filmServiceClient`, `paymentServiceClient`) with distinct base URLs while sharing the same global converters and HTTP client engine.
+
+2. **`RentalClient` (`@Component`)**:
+   * Dedicated adapter encapsulating HTTP call semantics (`.get().uri(...).retrieve()`), typed JSON list deserialization using `ParameterizedTypeReference<List<RentalItemResponse>>`, and downstream response mapping.
+   * Isolates error handling, logging with `@Slf4j`, and translation of HTTP exceptions into internal business handling.
+
+3. **`RentalItemResponse` (Client DTO Record)**:
+   * Decoupled immutable data record matching the JSON schema exposed by `rental-service`.
+   * Prevents internal customer models (`ActiveRentalDto`) from being tightly coupled to changes in the downstream service's schema.
+
+---
+
 ### Exception & Error Propagation Flow
 
 ```
@@ -306,5 +325,4 @@ mvn test
 
 # Start the service locally (Liquibase will auto-migrate schema on boot)
 mvn spring-boot:run
-```
 ```
