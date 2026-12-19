@@ -74,6 +74,37 @@ Client (Postman/UI)
   5. Returns `List<ActiveRentalDto>` to the caller.
 ```
 
+---
+
+### Exception & Error Propagation Flow
+
+```
+[ Client / Postman ]
+       │  1. GET /api/customers/{id}/active-rentals
+       ▼
+[ CustomerController ]
+       │  2. Calls CustomerService.getActiveRentalsByCustomerId({id})
+       ▼
+[ CustomerService ]
+       │  3. customerRepository.existsById({id})
+       │     └─ If false ──▶ Throws ResourceNotFoundException ──▶ Handled as 404 NOT FOUND
+       │  4. If true ──▶ Calls RentalClient.getRentalsByCustomerId({id})
+       ▼
+[ RentalClient (RestClient) ]
+       │  5. HTTP GET http://localhost:8082/api/rentals/customer/{id}
+       │     ├─ 200 OK ──────────▶ Deserializes items ──▶ Filters returnDate == null ──▶ 200 OK to Client
+       │     ├─ 404 NOT FOUND ────▶ Caught & handled as empty rental history ──────────▶ 200 OK ([]) to Client
+       │     └─ 4xx / 5xx / Timeout ──▶ Caught & wrapped in RuntimeException
+       ▼
+[ GlobalExceptionHandler ]
+       │  6. Intercepts RuntimeException via @ExceptionHandler(Exception.class)
+       ▼
+[ Client / Postman ]
+          7. Receives: 500 INTERNAL SERVER ERROR ("Unable to retrieve rental information...")
+```
+
+---
+
 ### `rental-service` Integration Error Handling
 
 | Response from `rental-service` (Downstream) | Internal Behavior in `customer-service` | Response Sent to Client / Postman |
@@ -275,4 +306,5 @@ mvn test
 
 # Start the service locally (Liquibase will auto-migrate schema on boot)
 mvn spring-boot:run
+```
 ```
