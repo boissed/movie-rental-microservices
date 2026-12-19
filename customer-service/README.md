@@ -74,16 +74,16 @@ Client (Postman/UI)
   5. Returns `List<ActiveRentalDto>` to the caller.
 ```
 
-### Downstream Error Handling Matrix
+### `rental-service` Integration Error Handling
 
-| Downstream Scenario | Behavior in `RentalClient` / `CustomerService` | Resulting HTTP Status |
+| Response from `rental-service` (Downstream) | Internal Behavior in `customer-service` | Response Sent to Client / Postman |
 |---|---|---|
-| `200 OK` (with active rentals) | Deserializes array, filters `returnDate == null` | `200 OK` (List of active rentals) |
+| `200 OK` (with active rentals) | Deserializes JSON, filters active items (`returnDate == null`) | `200 OK` (List of active rentals) |
 | `200 OK` (empty `[]`) | Deserializes empty list | `200 OK` (`[]`) |
-| `404 NOT FOUND` | Interpreted as no rental history for existing customer | `200 OK` (`[]`) |
-| `400 BAD REQUEST` | Caught as client error, wrapped in runtime exception | `500 INTERNAL SERVER ERROR` |
-| `500 INTERNAL SERVER ERROR` | Caught as downstream outage, wrapped in runtime exception | `500 INTERNAL SERVER ERROR` |
-| Connection Refused / Timeout | Caught as `ResourceAccessException`, wrapped in runtime exception | `500 INTERNAL SERVER ERROR` |
+| `404 NOT FOUND` | Customer exists, but has no rental records | `200 OK` (`[]` empty list) |
+| `400 BAD REQUEST` | Downstream rejected internal request | `500 INTERNAL SERVER ERROR` |
+| `500 INTERNAL SERVER ERROR` | Downstream service crashed or had database error | `500 INTERNAL SERVER ERROR` |
+| Connection Refused / Timeout | Downstream service is offline / unreachable | `500 INTERNAL SERVER ERROR` |
 
 ### Criticality & Resilience Design
 * **Query / Read Calls (`GET` active rentals):** Idempotent and safe. Default JVM connection and read behaviors are leveraged with central exception wrapping by `@RestControllerAdvice`.
