@@ -133,6 +133,36 @@ HTTP Request: GET /api/rentals/customer/1?page=0
 
 ---
 
+## Configuration Properties, Defaults & Startup Validation
+
+The `PaginationProperties` class (`@ConfigurationProperties(prefix = "app.pagination")`) binds and validates settings at boot time:
+
+### 1. Default Fallback Values
+If any property is omitted in a microservice's `application.properties`, Spring Boot falls back to the defaults defined in `PaginationProperties`:
+* `app.pagination.min-page-size`: `1`
+* `app.pagination.max-page-size`: `100`
+* `app.pagination.default-page-size`: `20`
+* `app.pagination.default-sort-property`: `id`
+* `app.pagination.default-sort-direction`: `ASC`
+
+### 2. Microservice Property Override
+When a consuming service (e.g., `rental-service`) specifies properties in its own `application.properties`:
+```properties
+app.pagination.default-sort-property=rentalId
+app.pagination.default-page-size=20
+```
+Spring Boot overrides the defaults with the service-specific values and supplies them directly to `ValidatingPageableResolver`.
+
+### 3. Fail-Fast Startup Validation (`@PostConstruct`)
+Immediately after Spring binds properties into `PaginationProperties`, its `@PostConstruct public void validate()` method executes:
+* Checks that `minPageSize >= 1`.
+* Checks that `maxPageSize >= minPageSize`.
+* Checks that `defaultPageSize` is strictly within `[minPageSize, maxPageSize]`.
+
+**If any configuration is invalid** (e.g., `default-page-size=200` while `max-page-size=100`), an `IllegalArgumentException` is thrown and **Spring Boot startup aborts immediately**. This ensures misconfigurations are caught at boot time rather than causing runtime errors.
+
+---
+
 ## Installation & Usage
 
 ### 1. Add Dependency to Microservice POM
@@ -210,7 +240,7 @@ app.openapi.description=RESTful API for managing customers and addresses
 | `config.pagination` | `PageableConfiguration.java` | Registers custom `ValidatingPageableResolver` into Spring MVC |
 | `config.pagination` | `ValidatingPageableResolver.java` | 1-based page index validation & boundary checks |
 | `config.openapi`    | `OpenApiConfiguration.java` | Dynamic OpenAPI metadata & pagination schema customizers |
-| `config.properties` | `PaginationProperties.java` | Configuration properties for `app.pagination.*` |
+| `config.properties` | `PaginationProperties.java` | Configuration properties for `app.pagination.*` with fail-fast `@PostConstruct` validation |
 | `config.properties` | `OpenApiProperties.java` | Configuration properties for `app.openapi.*` |
 | `META-INF/spring`   | `AutoConfiguration.imports` | Spring Boot 3 auto-configuration registry |
 
@@ -222,5 +252,4 @@ To compile and install `common-config` into your local Maven repository:
 
 ```bash
 mvn clean install
-```
 ```
