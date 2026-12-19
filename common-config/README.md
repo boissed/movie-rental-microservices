@@ -42,7 +42,9 @@ All microservices in this project use 1-indexed pagination (where page `1` repre
 
 `common-config` handles this translation and validation transparently through **`ValidatingPageableResolver`** and **`PageableConfiguration`**.
 
-### 1. End-to-End Request Lifecycle
+### 1. End-to-End Request Lifecycle example with rental-service on `GET /api/rentals/customer/{customerId}`
+
+#### A. Success Flow (Happy Path)
 
 ```
 HTTP Request: GET /api/rentals/customer/1?page=1&size=20
@@ -52,27 +54,59 @@ HTTP Request: GET /api/rentals/customer/1?page=1&size=20
                             │
                             ▼
            [ ValidatingPageableResolver.java ]
-  1. Validates that 'page' is an integer and >= 1 (rejects page <= 0 with 400 Bad Request)
-  2. Validates that 'size' is between minPageSize (1) and maxPageSize (100)
+  1. Validates that 'page' is an integer and >= 1 (page=1 valid)
+  2. Validates that 'size' is between minPageSize (1) and maxPageSize (100) (size=20 valid)
   3. Translates 1-based page parameter to 0-based Pageable (page 1 -> pageNumber 0)
                             │
                             ▼ (Injects Spring Data Pageable)
-          [ Microservice Controller (e.g. RentalController) ]
+      [ RentalController.getCustomerRentalHistory(customerId, pageable) ]
                             │
                             ▼
-           [ Microservice Service (e.g. RentalService) ]
+        [ RentalService.getCustomerRentalHistory(customerId, pageable) ]
   Calculates database offset: offset = pageable.getPageNumber() * pageSize
   (For page=1: offset = 0 * 20 = 0)
                             │
                             ▼
-            [ jOOQ Repository -> MariaDB Query ]
+            [ RentalRepository.java -> MariaDB Query ]
   SELECT * FROM rental WHERE customer_id = 1 LIMIT 20 OFFSET 0
                             │
                             ▼
-              [ PagedResponse<T> JSON Response ]
+              [ PagedResponse<RentalDto> JSON Response ]
   {
     "data": [...],
     "pagination": { "page": 1, "size": 20, "total": 32, "totalPages": 2 }
+  }
+```
+
+---
+
+#### B. Exception & Validation Flow (Invalid Page / Size)
+
+When an invalid pagination parameter is passed (e.g., `?page=0` or `?size=500`), `ValidatingPageableResolver` throws an `IllegalArgumentException` during argument resolution **before** the controller or service layer is ever reached:
+
+```
+HTTP Request: GET /api/rentals/customer/1?page=0
+                            │
+                            ▼
+              [ Spring MVC DispatcherServlet ]
+                            │
+                            ▼
+           [ ValidatingPageableResolver.java ]
+  Checks page: requestedPage (0) < 1
+  ➔ Throws new IllegalArgumentException("Page must be at least 1")
+                            │
+                            ▼ (Exception bubbles up to ControllerAdvice)
+             [ GlobalExceptionHandler.java ]
+  @ExceptionHandler(IllegalArgumentException.class)
+  ➔ Catches exception and formats standard Error Response
+                            │
+                            ▼
+              [ HTTP 400 BAD REQUEST JSON ]
+  {
+    "timestamp": "2026-12-18T10:15:30.123",
+    "status": 400,
+    "error": "Bad Request",
+    "message": "Page must be at least 1"
   }
 ```
 
