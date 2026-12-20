@@ -374,30 +374,27 @@ class CustomerServiceTest {
         RentalItemResponse activeRental1 = RentalItemResponse.builder()
                 .rentalId(101)
                 .rentalDate(now.minusDays(2))
-                .inventoryId(1)
-                .customerId(customerId)
-                .filmId(10)
-                .filmTitle("Movie A")
+                .inventoryId(1L)
+                .customerId(1L)
+                .staffId(1L)
                 .returnDate(null) // Active
                 .build();
 
         RentalItemResponse returnedRental = RentalItemResponse.builder()
                 .rentalId(102)
                 .rentalDate(now.minusDays(5))
-                .inventoryId(2)
-                .customerId(customerId)
-                .filmId(20)
-                .filmTitle("Movie B")
+                .inventoryId(2L)
+                .customerId(1L)
+                .staffId(1L)
                 .returnDate(now.minusDays(1)) // Returned
                 .build();
 
         RentalItemResponse activeRental2 = RentalItemResponse.builder()
                 .rentalId(103)
                 .rentalDate(now.minusHours(3))
-                .inventoryId(3)
-                .customerId(customerId)
-                .filmId(30)
-                .filmTitle("Movie C")
+                .inventoryId(3L)
+                .customerId(1L)
+                .staffId(1L)
                 .returnDate(null) // Active
                 .build();
 
@@ -412,10 +409,10 @@ class CustomerServiceTest {
         assertNotNull(result);
         assertEquals(2, result.size());
         assertEquals(101, result.get(0).rentalId());
-        assertEquals("Movie A", result.get(0).filmTitle());
+        assertEquals(1, result.get(0).inventoryId());
         assertNull(result.get(0).returnDate());
         assertEquals(103, result.get(1).rentalId());
-        assertEquals("Movie C", result.get(1).filmTitle());
+        assertEquals(3, result.get(1).inventoryId());
         assertNull(result.get(1).returnDate());
 
         verify(customerRepository).existsById(customerId);

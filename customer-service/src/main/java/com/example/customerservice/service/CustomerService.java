@@ -65,9 +65,9 @@ public class CustomerService {
                 .map(rental -> ActiveRentalDto.builder()
                         .rentalId(rental.rentalId())
                         .rentalDate(rental.rentalDate())
-                        .inventoryId(rental.inventoryId())
-                        .filmId(rental.filmId())
-                        .filmTitle(rental.filmTitle())
+                        .inventoryId(rental.inventoryId() != null ? rental.inventoryId().intValue() : null)
+                        .filmId(null)
+                        .filmTitle(null)
                         .returnDate(rental.returnDate())
                         .build())
                 .toList();

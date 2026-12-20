@@ -1,9 +1,9 @@
 package com.example.customerservice.client;
 
+import com.example.customerservice.client.dto.PagedRentalResponse;
 import com.example.customerservice.client.dto.RentalItemResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -30,8 +30,11 @@ public class RentalClient {
      */
     public List<RentalItemResponse> getRentalsByCustomerId(Integer customerId) {
         try {
-            List<RentalItemResponse> response = rentalServiceClient.get()
-                    .uri("/api/rentals/customer/{customerId}", customerId)
+            PagedRentalResponse response = rentalServiceClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/api/rentals/customer/{customerId}")
+                            .queryParam("size", 100)
+                            .build(customerId))
                     .retrieve()
                     .onStatus(HttpStatusCode::is4xxClientError, (request, clientResponse) -> {
                         if (clientResponse.getStatusCode().value() == 404) {
@@ -41,9 +44,9 @@ public class RentalClient {
                                     clientResponse.getStatusCode(), customerId);
                         }
                     })
-                    .body(new ParameterizedTypeReference<List<RentalItemResponse>>() {});
+                    .body(PagedRentalResponse.class);
 
-            return response != null ? response : Collections.emptyList();
+            return response != null && response.data() != null ? response.data() : Collections.emptyList();
         } catch (HttpClientErrorException.NotFound ex) {
             log.info("Customer {} not found in rental-service, returning empty rentals", customerId);
             return Collections.emptyList();
