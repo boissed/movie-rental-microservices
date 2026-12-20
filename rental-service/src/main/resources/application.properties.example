@@ -7,6 +7,9 @@ spring.datasource.username=your_username
 spring.datasource.password=your_password
 spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
 
+# External Microservice URLs
+app.services.film-service.url=http://localhost:8081
+
 # RabbitMQ Configuration
 spring.rabbitmq.host=localhost
 spring.rabbitmq.port=5672
