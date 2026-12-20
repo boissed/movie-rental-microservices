@@ -76,11 +76,26 @@ Client (Postman/UI)
 
 ---
 
-### Client Classes Responsibilities
+### Client Classes Responsibilities & Extensibility
 
-* **`RestClientConfig`**: Configures the `RestClient` bean and sets the target `rental-service` base URL from properties.
-* **`RentalClient`**: Sends the HTTP GET request to `rental-service`, handles HTTP errors, and deserializes the JSON response.
-* **`RentalItemResponse`**: DTO record that models the rental JSON payload returned by `rental-service`.
+* **`RestClientConfig`**:
+  * *Where it is used*: Application startup configuration class.
+  * *What it does*: Configures the `RestClient` bean using Spring Boot's builder and binds the `app.services.rental-service.url` base URL.
+  * *How it changes for new calls*:
+    * For another call to `rental-service`: **No change** (reuses the same bean).
+    * For a call to a *different* service (e.g. `film-service`): Add a new `@Bean` (e.g., `filmServiceClient`) with that service's base URL.
+
+* **`RentalClient`**:
+  * *Where it is used*: Injected into `CustomerService` to execute HTTP calls to `rental-service`.
+  * *What it does*: Sends HTTP requests, catches HTTP errors, and deserializes JSON response arrays.
+  * *How it changes for new calls*:
+    * For another call to `rental-service`: **Add a new method** inside `RentalClient` (e.g., `getRentalHistory(...)`).
+    * For a call to a *different* service: Create a **new Client class** (e.g., `FilmClient`).
+
+* **`RentalItemResponse`**:
+  * *Where it is used*: Return type inside `RentalClient` and mapped by `CustomerService`.
+  * *What it does*: DTO record modeling the rental payload structure received from `rental-service`.
+  * *How it changes for new calls*: Add a **new DTO record** whenever a new endpoint returns a distinct JSON response schema.
 
 ---
 
@@ -314,5 +329,4 @@ mvn test
 
 # Start the service locally (Liquibase will auto-migrate schema on boot)
 mvn spring-boot:run
-```
 ```
