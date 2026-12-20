@@ -1,12 +1,15 @@
 package com.example.rentalservice.service;
 
+import com.example.rentalservice.client.FilmClient;
+import com.example.rentalservice.client.dto.FilmResponse;
 import com.example.rentalservice.dto.PagedResponse;
 import com.example.rentalservice.event.RentalEventDto;
 import com.example.rentalservice.dto.RentalRequestDto;
 import com.example.rentalservice.dto.RentalDto;
 import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.exception.InventoryNotAvailableException;
-import com.example.rentalservice.exception.RentalNotFoundException;import com.example.rentalservice.event.RentalEventPublisher;
+import com.example.rentalservice.exception.RentalNotFoundException;
+import com.example.rentalservice.event.RentalEventPublisher;
 import com.example.rentalservice.repository.RentalRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +29,7 @@ public class RentalService {
 
     private final RentalRepository rentalRepository;
     private final RentalEventPublisher eventPublisher;
-
+    private final FilmClient filmClient;
 
     @Transactional
     public RentalDto createRental(RentalRequestDto requestDto) {
@@ -42,11 +45,14 @@ public class RentalService {
             throw new InventoryNotAvailableException("Inventory item with ID " + requestDto.inventoryId() + " is currently rented out.");
         }
 
-        // 2. Insert rental record and map directly to DTO
+        // 2. Insert rental record and map directly to DTO (includes filmId from inventory)
         LocalDateTime rentalDate = LocalDateTime.now();
-        RentalDto responseDto = rentalRepository.createRental(inventoryId, customerId, staffId, rentalDate);
+        RentalDto created = rentalRepository.createRental(inventoryId, customerId, staffId, rentalDate);
 
-        // 3. Publish rental created event
+        // 3. Resolve film title via film-service
+        RentalDto responseDto = enrichWithFilmTitle(created);
+
+        // 4. Publish rental created event
         RentalEventDto event = RentalEventDto.builder()
                 .rentalId(responseDto.rentalId())
                 .customerId(requestDto.customerId())
@@ -58,7 +64,6 @@ public class RentalService {
 
         return responseDto;
     }
-
 
     @Transactional
     public RentalReturnEventDto processReturn(Integer rentalId) {
@@ -108,10 +113,15 @@ public class RentalService {
         );
         long total = rentalRepository.countByCustomerId(uCustomerId);
 
+        // Enrich rentals with film titles from film-service
+        List<RentalDto> enrichedRentals = rentals.stream()
+                .map(this::enrichWithFilmTitle)
+                .toList();
+
         int totalPages = (int) Math.ceil((double) total / pageSize);
 
         return new PagedResponse<>(
-                rentals,
+                enrichedRentals,
                 new PagedResponse.PaginationMetadata(
                         pageable.getPageNumber() + 1,
                         pageSize,
@@ -119,5 +129,26 @@ public class RentalService {
                         totalPages
                 )
         );
+    }
+
+    private RentalDto enrichWithFilmTitle(RentalDto dto) {
+        if (dto.filmId() == null) {
+            return dto;
+        }
+
+        String filmTitle = filmClient.getFilmById(dto.filmId())
+                .map(FilmResponse::title)
+                .orElse(null);
+
+        return RentalDto.builder()
+                .rentalId(dto.rentalId())
+                .rentalDate(dto.rentalDate())
+                .inventoryId(dto.inventoryId())
+                .filmId(dto.filmId())
+                .filmTitle(filmTitle)
+                .customerId(dto.customerId())
+                .returnDate(dto.returnDate())
+                .staffId(dto.staffId())
+                .build();
     }
 }
