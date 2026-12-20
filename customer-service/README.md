@@ -1,4 +1,3 @@
-
 # Customer Service
 
 A Spring Boot microservice responsible for managing customer profiles, customer registration, address details, and tracking active customer rentals using **JOOQ**, **Liquibase**, and **Spring RestClient** over an isolated **customer_db** MariaDB database.
@@ -67,7 +66,7 @@ Client (Postman/UI)
         │
         ▼ (HTTP GET http://localhost:8082/api/rentals/customer/{id})
 [ rental-service ] (Port 8082)
-  3. Returns customer rentals payload (with film metadata).
+  3. Returns customer rentals payload (enriched with film metadata from film-service).
         │
         ▼
 [ customer-service ]
@@ -88,15 +87,15 @@ Client (Postman/UI)
 
 * **`RentalClient`**:
   * *Where it is used*: Injected into `CustomerService` to execute HTTP calls to `rental-service`.
-  * *What it does*: Sends HTTP requests, catches HTTP errors, and deserializes JSON response arrays.
+  * *What it does*: Sends HTTP requests, catches HTTP errors, and deserializes the paginated response envelope (`PagedRentalResponse`).
   * *How it changes for new calls*:
     * For another call to `rental-service`: **Add a new method** inside `RentalClient` (e.g., `getRentalHistory(...)`).
     * For a call to a *different* service: Create a **new Client class** (e.g., `FilmClient`).
 
-* **`RentalItemResponse`**:
-  * *Where it is used*: Return type inside `RentalClient` and mapped by `CustomerService`.
-  * *What it does*: DTO record modeling the rental payload structure received from `rental-service`.
-  * *How it changes for new calls*: Add a **new DTO record** whenever a new endpoint returns a distinct JSON response schema.
+* **`PagedRentalResponse` & `RentalItemResponse`**:
+  * *Where they are used*: Return types inside `RentalClient` and mapped by `CustomerService`.
+  * *What they do*: DTO records modeling the paginated envelope and item schema received from `rental-service`.
+  * *How they change for new calls*: Add a **new DTO record** whenever a new endpoint returns a distinct JSON response schema.
 
 ---
 
@@ -313,12 +312,13 @@ Once the service is running, explore and test the endpoints via Swagger UI:
 ##  API Testing & Prerequisites
 
 ### Prerequisites for End-to-End Testing (Postman)
-Because `customer-service` calls `rental-service` for active rentals, ensure the following microservices are running:
+Because `customer-service` calls downstream services for active rentals, ensure the following microservices are running:
 
 | Service | Port | Database | Role in Active Rentals Flow |
 |---|---|---|---|
 | **`customer-service`** | `8083` | `customer_db` | Primary entry point (validates customer profile) |
 | **`rental-service`** | `8082` | `rental_db` | Fetches customer rental records & active status |
+| **`film-service`** | `8081` | `film_db` | Enriches rental records with film titles (called by `rental-service`) |
 
 ---
 
