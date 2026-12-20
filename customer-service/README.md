@@ -1,10 +1,11 @@
+
 # Customer Service
 
 A Spring Boot microservice responsible for managing customer profiles, customer registration, address details, and tracking active customer rentals using **JOOQ**, **Liquibase**, and **Spring RestClient** over an isolated **customer_db** MariaDB database.
 
 ---
 
-## 📌 Features
+##  Features
 
 * **Database-per-Service Isolation**: Completely decoupled from other services with its own dedicated database (`customer_db`).
 * **Automated Database Migrations**: Uses **Liquibase** for version-controlled schema evolution (`country`, `city`, `address`, `customer`).
@@ -52,7 +53,7 @@ app.pagination.default-sort-direction=ASC
 
 ---
 
-## 🏛️ Inter-Service Architecture (`RestClient`)
+## ️ Inter-Service Architecture (`RestClient`)
 
 To maintain clean database boundaries, `customer-service` never queries rental or inventory tables directly. Active rentals are fetched via inter-service HTTP communication:
 
@@ -145,7 +146,7 @@ Client (Postman/UI)
 
 ---
 
-## 🚀 API Endpoints
+##  API Endpoints
 
 ### 1. Get All Customers (Paginated)
 Retrieves a paginated list of customers. Uses **1-based** page indexing.
@@ -300,7 +301,7 @@ curl http://localhost:8083/api/customers/1/active-rentals
 
 ---
 
-## 📖 Swagger / OpenAPI Documentation
+##  Swagger / OpenAPI Documentation
 
 Once the service is running, explore and test the endpoints via Swagger UI:
 
@@ -309,16 +310,19 @@ Once the service is running, explore and test the endpoints via Swagger UI:
 
 ---
 
-## 🧪 API Testing
+##  API Testing & Prerequisites
 
-You can test the endpoints using:
-* **cURL**: Using the command-line examples listed above.
-* **Swagger UI**: Interactive UI at [http://localhost:8083/swagger-ui.html](http://localhost:8083/swagger-ui.html).
-* **Postman**: Send HTTP requests directly to `http://localhost:8083/api/...` (e.g., `GET http://localhost:8083/api/customers/1/active-rentals`).
+### Prerequisites for End-to-End Testing (Postman)
+Because `customer-service` calls `rental-service` for active rentals, ensure the following microservices are running:
+
+| Service | Port | Database | Role in Active Rentals Flow |
+|---|---|---|---|
+| **`customer-service`** | `8083` | `customer_db` | Primary entry point (validates customer profile) |
+| **`rental-service`** | `8082` | `rental_db` | Fetches customer rental records & active status |
 
 ---
 
-## 🛠️ How to Run & Build
+## ️ How to Run & Build
 
 ```bash
 # Generate JOOQ metamodel classes against customer_db
