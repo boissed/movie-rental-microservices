@@ -1,8 +1,8 @@
 package com.example.rentalservice.controller;
 
 import com.example.rentalservice.dto.PagedResponse;
-import com.example.rentalservice.dto.RentalRequestDto;
 import com.example.rentalservice.dto.RentalDto;
+import com.example.rentalservice.dto.RentalRequestDto;
 import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.exception.InventoryNotAvailableException;
 import com.example.rentalservice.exception.RentalNotFoundException;
@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -51,6 +50,8 @@ class RentalControllerTest {
                 100,
                 LocalDateTime.of(2026, 1, 15, 10, 0),
                 1L,
+                10L,
+                "ACADEMY DINOSAUR",
                 1L,
                 null,
                 1L
@@ -67,6 +68,8 @@ class RentalControllerTest {
                 .andExpect(jsonPath("$.rentalId").value(100))
                 .andExpect(jsonPath("$.customerId").value(1))
                 .andExpect(jsonPath("$.inventoryId").value(1))
+                .andExpect(jsonPath("$.filmId").value(10))
+                .andExpect(jsonPath("$.filmTitle").value("ACADEMY DINOSAUR"))
                 .andExpect(jsonPath("$.staffId").value(1))
                 .andExpect(jsonPath("$.returnDate").doesNotExist());
 
@@ -161,8 +164,8 @@ class RentalControllerTest {
         // Arrange
         Long customerId = 1L;
         List<RentalDto> rentals = List.of(
-                new RentalDto(101, LocalDateTime.now(), 1L, customerId, null, 1L),
-                new RentalDto(102, LocalDateTime.now(), 2L, customerId, null, 1L)
+                new RentalDto(101, LocalDateTime.now(), 1L, 10L, "ACADEMY DINOSAUR", customerId, null, 1L),
+                new RentalDto(102, LocalDateTime.now(), 2L, 20L, "ACE GOLDFINGER", customerId, null, 1L)
         );
         PagedResponse<RentalDto> pagedResponse = new PagedResponse<>(
                 rentals,
@@ -178,7 +181,11 @@ class RentalControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.data", hasSize(2)))
                 .andExpect(jsonPath("$.data[0].rentalId").value(101))
+                .andExpect(jsonPath("$.data[0].filmId").value(10))
+                .andExpect(jsonPath("$.data[0].filmTitle").value("ACADEMY DINOSAUR"))
                 .andExpect(jsonPath("$.data[1].rentalId").value(102))
+                .andExpect(jsonPath("$.data[1].filmId").value(20))
+                .andExpect(jsonPath("$.data[1].filmTitle").value("ACE GOLDFINGER"))
                 .andExpect(jsonPath("$.pagination.page").value(1))
                 .andExpect(jsonPath("$.pagination.size").value(20))
                 .andExpect(jsonPath("$.pagination.total").value(2))

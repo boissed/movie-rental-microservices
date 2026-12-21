@@ -1,5 +1,7 @@
 package com.example.rentalservice.service;
 
+import com.example.rentalservice.client.FilmClient;
+import com.example.rentalservice.client.dto.FilmResponse;
 import com.example.rentalservice.dto.PagedResponse;
 import com.example.rentalservice.dto.RentalDto;
 import com.example.rentalservice.dto.RentalRequestDto;
@@ -20,6 +22,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +41,9 @@ class RentalServiceTest {
     @Mock
     private RentalEventPublisher eventPublisher;
 
+    @Mock
+    private FilmClient filmClient;
+
     @InjectMocks
     private RentalService rentalService;
 
@@ -54,18 +60,31 @@ class RentalServiceTest {
         UInteger staffId = UInteger.valueOf(3L);
         LocalDateTime rentalDate = LocalDateTime.of(2026, 1, 15, 10, 0);
 
-        RentalDto expectedResponse = new RentalDto(
+        RentalDto repoResponse = new RentalDto(
                 100,
                 rentalDate,
                 1L,
+                10L,
+                null,
                 2L,
                 null,
                 3L
         );
 
+        FilmResponse filmResponse = new FilmResponse(
+                10L,
+                "ACADEMY DINOSAUR",
+                "Description",
+                2006,
+                86,
+                new BigDecimal("0.99"),
+                "PG"
+        );
+
         when(rentalRepository.isInventoryAvailable(inventoryId)).thenReturn(true);
         when(rentalRepository.createRental(eq(inventoryId), eq(customerId), eq(staffId), any(LocalDateTime.class)))
-                .thenReturn(expectedResponse);
+                .thenReturn(repoResponse);
+        when(filmClient.getFilmById(10L)).thenReturn(Optional.of(filmResponse));
 
         // Act
         RentalDto result = rentalService.createRental(requestDto);
@@ -74,6 +93,8 @@ class RentalServiceTest {
         assertNotNull(result);
         assertEquals(100, result.rentalId());
         assertEquals(1L, result.inventoryId());
+        assertEquals(10L, result.filmId());
+        assertEquals("ACADEMY DINOSAUR", result.filmTitle());
         assertEquals(2L, result.customerId());
         assertEquals(3L, result.staffId());
         assertEquals(rentalDate, result.rentalDate());
@@ -81,6 +102,7 @@ class RentalServiceTest {
 
         verify(rentalRepository).isInventoryAvailable(inventoryId);
         verify(rentalRepository).createRental(eq(inventoryId), eq(customerId), eq(staffId), any(LocalDateTime.class));
+        verify(filmClient).getFilmById(10L);
 
         // Verify event publishing
         ArgumentCaptor<RentalEventDto> eventCaptor = ArgumentCaptor.forClass(RentalEventDto.class);
@@ -111,6 +133,7 @@ class RentalServiceTest {
         verify(rentalRepository).isInventoryAvailable(inventoryId);
         verify(rentalRepository, never()).createRental(any(), any(), any(), any());
         verifyNoInteractions(eventPublisher);
+        verifyNoInteractions(filmClient);
     }
 
     // ==========================================
@@ -125,6 +148,8 @@ class RentalServiceTest {
                 rentalId,
                 LocalDateTime.of(2026, 1, 15, 10, 0),
                 1L,
+                10L,
+                "ACADEMY DINOSAUR",
                 2L,
                 null,
                 3L
@@ -172,6 +197,8 @@ class RentalServiceTest {
                 rentalId,
                 LocalDateTime.of(2026, 1, 15, 10, 0),
                 1L,
+                10L,
+                "ACADEMY DINOSAUR",
                 2L,
                 pastReturnDate,
                 3L
@@ -220,6 +247,8 @@ class RentalServiceTest {
                 rentalId,
                 LocalDateTime.of(2026, 1, 15, 10, 0),
                 1L,
+                10L,
+                "ACADEMY DINOSAUR",
                 2L,
                 null,
                 3L
@@ -246,7 +275,7 @@ class RentalServiceTest {
     // ==========================================
 
     @Test
-    void getCustomerRentalHistory_WithValidCustomerId_ReturnsPagedResponse() {
+    void getCustomerRentalHistory_WithValidCustomerId_ReturnsPagedResponseEnrichedWithFilmTitle() {
         // Arrange
         Long customerId = 1L;
         UInteger uCustomerId = UInteger.valueOf(customerId);
@@ -254,13 +283,15 @@ class RentalServiceTest {
         long totalCount = 45L;
 
         List<RentalDto> rentals = List.of(
-                new RentalDto(101, LocalDateTime.now(), 1L, customerId, null, 1L),
-                new RentalDto(102, LocalDateTime.now(), 2L, customerId, null, 1L)
+                new RentalDto(101, LocalDateTime.now(), 1L, 10L, null, customerId, null, 1L),
+                new RentalDto(102, LocalDateTime.now(), 2L, 20L, null, customerId, null, 1L)
         );
 
         when(rentalRepository.getCustomerRentalHistory(uCustomerId, 0, 20, pageable.getSort()))
                 .thenReturn(rentals);
         when(rentalRepository.countByCustomerId(uCustomerId)).thenReturn(totalCount);
+        when(filmClient.getFilmById(10L)).thenReturn(Optional.of(new FilmResponse(10L, "ACADEMY DINOSAUR", null, null, null, null, null)));
+        when(filmClient.getFilmById(20L)).thenReturn(Optional.of(new FilmResponse(20L, "ACE GOLDFINGER", null, null, null, null, null)));
 
         // Act
         PagedResponse<RentalDto> result = rentalService.getCustomerRentalHistory(customerId, pageable);
@@ -268,6 +299,10 @@ class RentalServiceTest {
         // Assert
         assertNotNull(result);
         assertEquals(2, result.data().size());
+        assertEquals("ACADEMY DINOSAUR", result.data().get(0).filmTitle());
+        assertEquals(10L, result.data().get(0).filmId());
+        assertEquals("ACE GOLDFINGER", result.data().get(1).filmTitle());
+        assertEquals(20L, result.data().get(1).filmId());
         assertEquals(1, result.pagination().page());          // 1-based index (0 + 1)
         assertEquals(20, result.pagination().size());
         assertEquals(totalCount, result.pagination().total());
@@ -275,6 +310,8 @@ class RentalServiceTest {
 
         verify(rentalRepository).getCustomerRentalHistory(uCustomerId, 0, 20, pageable.getSort());
         verify(rentalRepository).countByCustomerId(uCustomerId);
+        verify(filmClient).getFilmById(10L);
+        verify(filmClient).getFilmById(20L);
     }
 
     @Test
@@ -286,12 +323,13 @@ class RentalServiceTest {
         long totalCount = 25L;
 
         List<RentalDto> rentals = List.of(
-                new RentalDto(121, LocalDateTime.now(), 10L, customerId, null, 1L)
+                new RentalDto(121, LocalDateTime.now(), 10L, 30L, null, customerId, null, 1L)
         );
 
         when(rentalRepository.getCustomerRentalHistory(uCustomerId, 20, 10, pageable.getSort()))
                 .thenReturn(rentals);
         when(rentalRepository.countByCustomerId(uCustomerId)).thenReturn(totalCount);
+        when(filmClient.getFilmById(30L)).thenReturn(Optional.empty()); // Fallback to null title
 
         // Act
         PagedResponse<RentalDto> result = rentalService.getCustomerRentalHistory(customerId, pageable);
@@ -299,6 +337,8 @@ class RentalServiceTest {
         // Assert
         assertNotNull(result);
         assertEquals(1, result.data().size());
+        assertEquals(30L, result.data().get(0).filmId());
+        assertNull(result.data().get(0).filmTitle());
         assertEquals(3, result.pagination().page());          // 1-based index (2 + 1)
         assertEquals(10, result.pagination().size());
         assertEquals(totalCount, result.pagination().total());
@@ -330,6 +370,7 @@ class RentalServiceTest {
 
         verify(rentalRepository).getCustomerRentalHistory(uCustomerId, 0, 20, pageable.getSort());
         verify(rentalRepository).countByCustomerId(uCustomerId);
+        verifyNoInteractions(filmClient);
     }
 
     @Test
