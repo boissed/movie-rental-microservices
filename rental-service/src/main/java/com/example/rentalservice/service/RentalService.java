@@ -3,13 +3,13 @@ package com.example.rentalservice.service;
 import com.example.rentalservice.client.FilmClient;
 import com.example.rentalservice.client.dto.FilmResponse;
 import com.example.rentalservice.dto.PagedResponse;
-import com.example.rentalservice.event.RentalEventDto;
-import com.example.rentalservice.dto.RentalRequestDto;
 import com.example.rentalservice.dto.RentalDto;
+import com.example.rentalservice.dto.RentalRequestDto;
+import com.example.rentalservice.event.RentalEventDto;
+import com.example.rentalservice.event.RentalEventPublisher;
 import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.exception.InventoryNotAvailableException;
 import com.example.rentalservice.exception.RentalNotFoundException;
-import com.example.rentalservice.event.RentalEventPublisher;
 import com.example.rentalservice.repository.RentalRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -66,8 +66,12 @@ public class RentalService {
     }
 
     @Transactional
-    public RentalReturnEventDto processReturn(Integer rentalId) {
+    public RentalReturnEventDto processReturn(Long rentalId) {
         log.info("Processing return for rentalId: {}", rentalId);
+
+        if (rentalId == null || rentalId <= 0) {
+            throw new IllegalArgumentException("Rental ID must be a positive number");
+        }
 
         // 1. Verify rental exists
         RentalDto existing = rentalRepository.findById(rentalId)

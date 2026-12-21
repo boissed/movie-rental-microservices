@@ -38,7 +38,7 @@ public class RentalRepository {
                 .fetchOne()
                 .getRentalId();
 
-        return findById(generatedRentalId).orElseThrow();
+        return findById(generatedRentalId.longValue()).orElseThrow();
     }
 
     /**
@@ -56,7 +56,11 @@ public class RentalRepository {
     /**
      * Finds a rental by its primary key ID, joined with inventory to obtain filmId.
      */
-    public Optional<RentalDto> findById(Integer rentalId) {
+    public Optional<RentalDto> findById(Long rentalId) {
+        if (rentalId == null) {
+            return Optional.empty();
+        }
+
         return Optional.ofNullable(
                 dsl.select(
                                 RENTAL.RENTAL_ID,
@@ -69,17 +73,21 @@ public class RentalRepository {
                         )
                         .from(RENTAL)
                         .join(INVENTORY).on(RENTAL.INVENTORY_ID.eq(INVENTORY.INVENTORY_ID))
-                        .where(RENTAL.RENTAL_ID.eq(rentalId))
+                        .where(RENTAL.RENTAL_ID.eq(rentalId.intValue()))
                         .fetchOneInto(RentalDto.class)
         );
     }
 
-    public Optional<RentalReturnEventDto> updateReturnDate(Integer rentalId, LocalDateTime returnDate) {
+    public Optional<RentalReturnEventDto> updateReturnDate(Long rentalId, LocalDateTime returnDate) {
+        if (rentalId == null) {
+            return Optional.empty();
+        }
+
         return Optional.ofNullable(
                 dsl.update(RENTAL)
                         .set(RENTAL.RETURN_DATE, returnDate)
                         .set(RENTAL.LAST_UPDATE, LocalDateTime.now())
-                        .where(RENTAL.RENTAL_ID.eq(rentalId))
+                        .where(RENTAL.RENTAL_ID.eq(rentalId.intValue()))
                         .returning()
                         .fetchOneInto(RentalReturnEventDto.class)
         );

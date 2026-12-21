@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 
 @Builder
 public record RentalDto(
-        Integer rentalId,
+        Long rentalId,
         LocalDateTime rentalDate,
         Long inventoryId,
         Long filmId,

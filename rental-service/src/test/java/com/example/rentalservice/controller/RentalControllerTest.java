@@ -47,7 +47,7 @@ class RentalControllerTest {
         // Arrange
         RentalRequestDto requestDto = new RentalRequestDto(1L, 1L, 1L);
         RentalDto responseDto = new RentalDto(
-                100,
+                100L,
                 LocalDateTime.of(2026, 1, 15, 10, 0),
                 1L,
                 10L,
@@ -110,7 +110,7 @@ class RentalControllerTest {
     @Test
     void processReturn_WithValidId_ReturnsOk() throws Exception {
         // Arrange
-        Integer rentalId = 100;
+        Long rentalId = 100L;
         LocalDateTime returnDate = LocalDateTime.of(2026, 1, 20, 15, 30);
         RentalReturnEventDto returnEvent = RentalReturnEventDto.builder()
                 .rentalId(rentalId)
@@ -135,7 +135,7 @@ class RentalControllerTest {
     @Test
     void processReturn_WithNonExistentId_ReturnsNotFound() throws Exception {
         // Arrange
-        Integer rentalId = 999;
+        Long rentalId = 999L;
         when(rentalService.processReturn(rentalId))
                 .thenThrow(new RentalNotFoundException("Rental not found with ID: " + rentalId));
 
@@ -164,8 +164,8 @@ class RentalControllerTest {
         // Arrange
         Long customerId = 1L;
         List<RentalDto> rentals = List.of(
-                new RentalDto(101, LocalDateTime.now(), 1L, 10L, "ACADEMY DINOSAUR", customerId, null, 1L),
-                new RentalDto(102, LocalDateTime.now(), 2L, 20L, "ACE GOLDFINGER", customerId, null, 1L)
+                new RentalDto(101L, LocalDateTime.now(), 1L, 10L, "ACADEMY DINOSAUR", customerId, null, 1L),
+                new RentalDto(102L, LocalDateTime.now(), 2L, 20L, "ACE GOLDFINGER", customerId, null, 1L)
         );
         PagedResponse<RentalDto> pagedResponse = new PagedResponse<>(
                 rentals,

@@ -61,7 +61,7 @@ class RentalServiceTest {
         LocalDateTime rentalDate = LocalDateTime.of(2026, 1, 15, 10, 0);
 
         RentalDto repoResponse = new RentalDto(
-                100,
+                100L,
                 rentalDate,
                 1L,
                 10L,
@@ -91,7 +91,7 @@ class RentalServiceTest {
 
         // Assert
         assertNotNull(result);
-        assertEquals(100, result.rentalId());
+        assertEquals(100L, result.rentalId());
         assertEquals(1L, result.inventoryId());
         assertEquals(10L, result.filmId());
         assertEquals("ACADEMY DINOSAUR", result.filmTitle());
@@ -108,7 +108,7 @@ class RentalServiceTest {
         ArgumentCaptor<RentalEventDto> eventCaptor = ArgumentCaptor.forClass(RentalEventDto.class);
         verify(eventPublisher).publishRentalCreated(eventCaptor.capture());
         RentalEventDto publishedEvent = eventCaptor.getValue();
-        assertEquals(100, publishedEvent.rentalId());
+        assertEquals(100L, publishedEvent.rentalId());
         assertEquals(2L, publishedEvent.customerId());
         assertEquals(1L, publishedEvent.inventoryId());
         assertEquals(3L, publishedEvent.staffId());
@@ -143,7 +143,7 @@ class RentalServiceTest {
     @Test
     void processReturn_WithValidActiveRental_UpdatesReturnDateAndPublishesEvent() {
         // Arrange
-        Integer rentalId = 100;
+        Long rentalId = 100L;
         RentalDto existingRental = new RentalDto(
                 rentalId,
                 LocalDateTime.of(2026, 1, 15, 10, 0),
@@ -191,7 +191,7 @@ class RentalServiceTest {
     @Test
     void processReturn_WhenAlreadyReturned_ReturnsEventWithoutPublishingAgain() {
         // Arrange
-        Integer rentalId = 100;
+        Long rentalId = 100L;
         LocalDateTime pastReturnDate = LocalDateTime.of(2026, 1, 15, 12, 0);
         RentalDto existingRental = new RentalDto(
                 rentalId,
@@ -224,7 +224,7 @@ class RentalServiceTest {
     @Test
     void processReturn_WhenRentalNotFound_ThrowsRentalNotFoundException() {
         // Arrange
-        Integer rentalId = 999;
+        Long rentalId = 999L;
         when(rentalRepository.findById(rentalId)).thenReturn(Optional.empty());
 
         // Act & Assert
@@ -242,7 +242,7 @@ class RentalServiceTest {
     @Test
     void processReturn_WhenUpdateFails_ThrowsRentalNotFoundException() {
         // Arrange
-        Integer rentalId = 100;
+        Long rentalId = 100L;
         RentalDto existingRental = new RentalDto(
                 rentalId,
                 LocalDateTime.of(2026, 1, 15, 10, 0),
@@ -283,8 +283,8 @@ class RentalServiceTest {
         long totalCount = 45L;
 
         List<RentalDto> rentals = List.of(
-                new RentalDto(101, LocalDateTime.now(), 1L, 10L, null, customerId, null, 1L),
-                new RentalDto(102, LocalDateTime.now(), 2L, 20L, null, customerId, null, 1L)
+                new RentalDto(101L, LocalDateTime.now(), 1L, 10L, null, customerId, null, 1L),
+                new RentalDto(102L, LocalDateTime.now(), 2L, 20L, null, customerId, null, 1L)
         );
 
         when(rentalRepository.getCustomerRentalHistory(uCustomerId, 0, 20, pageable.getSort()))
@@ -323,7 +323,7 @@ class RentalServiceTest {
         long totalCount = 25L;
 
         List<RentalDto> rentals = List.of(
-                new RentalDto(121, LocalDateTime.now(), 10L, 30L, null, customerId, null, 1L)
+                new RentalDto(121L, LocalDateTime.now(), 10L, 30L, null, customerId, null, 1L)
         );
 
         when(rentalRepository.getCustomerRentalHistory(uCustomerId, 20, 10, pageable.getSort()))

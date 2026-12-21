@@ -1,8 +1,8 @@
 package com.example.rentalservice.controller;
 
 import com.example.rentalservice.dto.PagedResponse;
-import com.example.rentalservice.dto.RentalRequestDto;
 import com.example.rentalservice.dto.RentalDto;
+import com.example.rentalservice.dto.RentalRequestDto;
 import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.service.RentalService;
 import jakarta.validation.Valid;
@@ -33,7 +33,7 @@ public class RentalController {
      * PUT /api/rentals/{id}/return - Process return
      */
     @PutMapping("/{id}/return")
-    public ResponseEntity<RentalReturnEventDto> processReturn(@PathVariable("id") Integer rentalId) {
+    public ResponseEntity<RentalReturnEventDto> processReturn(@PathVariable("id") Long rentalId) {
         RentalReturnEventDto returnEvent = rentalService.processReturn(rentalId);
         return ResponseEntity.ok(returnEvent);
     }
