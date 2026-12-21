@@ -384,7 +384,7 @@ class RentalServiceTest {
                 () -> rentalService.getCustomerRentalHistory(null, pageable)
         );
 
-        assertEquals("Customer ID must be a positive number", exception.getMessage());
+        assertEquals("Customer ID must not be null and must be a positive number", exception.getMessage());
         verifyNoInteractions(rentalRepository);
     }
 
@@ -399,7 +399,7 @@ class RentalServiceTest {
                 () -> rentalService.getCustomerRentalHistory(0L, pageable)
         );
 
-        assertEquals("Customer ID must be a positive number", exception.getMessage());
+        assertEquals("Customer ID must not be null and must be a positive number", exception.getMessage());
         verifyNoInteractions(rentalRepository);
     }
 
@@ -414,7 +414,7 @@ class RentalServiceTest {
                 () -> rentalService.getCustomerRentalHistory(-1L, pageable)
         );
 
-        assertEquals("Customer ID must be a positive number", exception.getMessage());
+        assertEquals("Customer ID must not be null and must be a positive number", exception.getMessage());
         verifyNoInteractions(rentalRepository);
     }
 }

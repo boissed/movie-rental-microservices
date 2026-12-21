@@ -220,7 +220,7 @@ class RentalControllerTest {
         // Arrange
         Long customerId = -1L;
         when(rentalService.getCustomerRentalHistory(eq(customerId), any(Pageable.class)))
-                .thenThrow(new IllegalArgumentException("Customer ID must be a positive number"));
+                .thenThrow(new IllegalArgumentException("Customer ID must not be null and must be a positive number"));
 
         // Act & Assert
         mockMvc.perform(get("/api/rentals/customer/{customerId}", customerId))

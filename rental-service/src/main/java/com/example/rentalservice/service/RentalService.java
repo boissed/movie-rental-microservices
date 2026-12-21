@@ -70,7 +70,7 @@ public class RentalService {
         log.info("Processing return for rentalId: {}", rentalId);
 
         if (rentalId == null || rentalId <= 0) {
-            throw new IllegalArgumentException("Rental ID must be a positive number");
+            throw new IllegalArgumentException("Rental ID must not be null and must be a positive number");
         }
 
         // 1. Verify rental exists
@@ -101,7 +101,7 @@ public class RentalService {
     @Transactional(readOnly = true)
     public PagedResponse<RentalDto> getCustomerRentalHistory(Long customerId, Pageable pageable) {
         if (customerId == null || customerId <= 0) {
-            throw new IllegalArgumentException("Customer ID must be a positive number");
+            throw new IllegalArgumentException("Customer ID must not be null and must be a positive number");
         }
 
         UInteger uCustomerId = UInteger.valueOf(customerId);
