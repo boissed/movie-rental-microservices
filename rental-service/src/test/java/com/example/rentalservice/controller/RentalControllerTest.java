@@ -87,7 +87,11 @@ class RentalControllerTest {
         mockMvc.perform(post("/api/rentals")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestDto)))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message").value("Inventory item with ID 1 is currently rented out."));
 
         verify(rentalService).createRental(any(RentalRequestDto.class));
     }
@@ -98,7 +102,14 @@ class RentalControllerTest {
         mockMvc.perform(post("/api/rentals")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Validation Failed"))
+                .andExpect(jsonPath("$.details.inventoryId").exists())
+                .andExpect(jsonPath("$.details.customerId").exists())
+                .andExpect(jsonPath("$.details.staffId").exists());
 
         verifyNoInteractions(rentalService);
     }
@@ -141,7 +152,11 @@ class RentalControllerTest {
 
         // Act & Assert
         mockMvc.perform(put("/api/rentals/{id}/return", rentalId))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Rental not found with ID: 999"));
 
         verify(rentalService).processReturn(rentalId);
     }
@@ -150,7 +165,11 @@ class RentalControllerTest {
     void processReturn_WithInvalidIdType_ReturnsBadRequest() throws Exception {
         // Act & Assert
         mockMvc.perform(put("/api/rentals/{id}/return", "invalid-id"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Failed to convert parameter 'id' with value 'invalid-id'"));
 
         verifyNoInteractions(rentalService);
     }
@@ -224,7 +243,11 @@ class RentalControllerTest {
 
         // Act & Assert
         mockMvc.perform(get("/api/rentals/customer/{customerId}", customerId))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Customer ID must not be null and must be a positive number"));
 
         verify(rentalService).getCustomerRentalHistory(eq(customerId), any(Pageable.class));
     }
