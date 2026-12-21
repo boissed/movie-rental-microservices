@@ -8,7 +8,7 @@ public record RentalDto(
         Integer rentalId,
         LocalDateTime rentalDate,
         Long inventoryId,
-        Integer filmId,
+        Long filmId,
         String filmTitle,
         Long customerId,
         LocalDateTime returnDate,

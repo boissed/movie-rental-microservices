@@ -1,13 +1,15 @@
 package com.example.rentalservice.client.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.math.BigDecimal;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record FilmResponse(
-        Integer filmId,
+        Long filmId,
         String title,
         String description,
         Integer releaseYear,
-        Integer rentalDuration,
-        Double rentalRate,
         Integer length,
-        Double replacementCost,
+        BigDecimal rentalRate,
         String rating
 ) {}

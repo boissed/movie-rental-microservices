@@ -26,7 +26,7 @@ public class FilmClient {
      * @param filmId the film identifier
      * @return Optional containing the film details, or empty Optional on 404 / client error
      */
-    public Optional<FilmResponse> getFilmById(Integer filmId) {
+    public Optional<FilmResponse> getFilmById(Long filmId) {
         if (filmId == null || filmId <= 0) {
             return Optional.empty();
         }
