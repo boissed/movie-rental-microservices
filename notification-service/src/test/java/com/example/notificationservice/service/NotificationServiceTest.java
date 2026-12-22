@@ -41,7 +41,7 @@ class NotificationServiceTest {
         // Arrange
         LocalDateTime rentalDate = LocalDateTime.of(2026, 1, 15, 10, 0);
         RentalEventDto event = RentalEventDto.builder()
-                .rentalId(100)
+                .rentalId(100L)
                 .customerId(1L)
                 .inventoryId(200L)
                 .staffId(1L)
@@ -58,7 +58,7 @@ class NotificationServiceTest {
         assertNotNull(result);
         assertNotNull(result.id());
         assertEquals(1L, result.customerId());
-        assertEquals(100, result.rentalId());
+        assertEquals(100L, result.rentalId());
         assertEquals("RENTAL_CREATED", result.eventType());
         assertEquals("customer_1@sakilacustomer.org", result.recipient());
         assertEquals("Rental Confirmation - Rental #100", result.subject());
@@ -79,7 +79,7 @@ class NotificationServiceTest {
         // Arrange
         LocalDateTime returnDate = LocalDateTime.of(2026, 1, 20, 14, 30);
         RentalReturnEventDto event = RentalReturnEventDto.builder()
-                .rentalId(100)
+                .rentalId(100L)
                 .customerId(1L)
                 .inventoryId(200L)
                 .returnDate(returnDate)
@@ -95,7 +95,7 @@ class NotificationServiceTest {
         assertNotNull(result);
         assertNotNull(result.id());
         assertEquals(1L, result.customerId());
-        assertEquals(100, result.rentalId());
+        assertEquals(100L, result.rentalId());
         assertEquals("RENTAL_RETURNED", result.eventType());
         assertEquals("customer_1@sakilacustomer.org", result.recipient());
         assertEquals("Rental Return Confirmation - Rental #100", result.subject());
@@ -116,8 +116,8 @@ class NotificationServiceTest {
         // Arrange
         Pageable pageable = PageRequest.of(0, 10);
         List<NotificationDto> notifications = List.of(
-                NotificationDto.builder().id("1").customerId(1L).rentalId(100).eventType("RENTAL_CREATED").build(),
-                NotificationDto.builder().id("2").customerId(2L).rentalId(101).eventType("RENTAL_RETURNED").build()
+                NotificationDto.builder().id("1").customerId(1L).rentalId(100L).eventType("RENTAL_CREATED").build(),
+                NotificationDto.builder().id("2").customerId(2L).rentalId(101L).eventType("RENTAL_RETURNED").build()
         );
         Page<NotificationDto> page = new PageImpl<>(notifications, pageable, 25);
 
@@ -146,7 +146,7 @@ class NotificationServiceTest {
         // Arrange
         Long customerId = 1L;
         List<NotificationDto> notifications = List.of(
-                NotificationDto.builder().id("1").customerId(customerId).rentalId(100).eventType("RENTAL_CREATED").build()
+                NotificationDto.builder().id("1").customerId(customerId).rentalId(100L).eventType("RENTAL_CREATED").build()
         );
 
         when(notificationRepository.findByCustomerId(customerId)).thenReturn(notifications);

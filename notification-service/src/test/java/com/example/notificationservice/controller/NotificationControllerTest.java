@@ -18,7 +18,6 @@ import java.util.Optional;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -46,7 +45,7 @@ class NotificationControllerTest {
                 NotificationDto.builder()
                         .id("uuid-1")
                         .customerId(1L)
-                        .rentalId(101)
+                        .rentalId(101L)
                         .eventType("RENTAL_CREATED")
                         .recipient("customer_1@sakilacustomer.org")
                         .subject("Rental Confirmation")
@@ -56,7 +55,7 @@ class NotificationControllerTest {
                 NotificationDto.builder()
                         .id("uuid-2")
                         .customerId(2L)
-                        .rentalId(102)
+                        .rentalId(102L)
                         .eventType("RENTAL_RETURNED")
                         .recipient("customer_2@sakilacustomer.org")
                         .subject("Return Confirmation")
@@ -101,7 +100,7 @@ class NotificationControllerTest {
                 NotificationDto.builder()
                         .id("uuid-1")
                         .customerId(customerId)
-                        .rentalId(101)
+                        .rentalId(101L)
                         .eventType("RENTAL_CREATED")
                         .recipient("customer_1@sakilacustomer.org")
                         .subject("Rental Confirmation")
@@ -134,7 +133,7 @@ class NotificationControllerTest {
         NotificationDto notification = NotificationDto.builder()
                 .id(notificationId)
                 .customerId(1L)
-                .rentalId(101)
+                .rentalId(101L)
                 .eventType("RENTAL_CREATED")
                 .recipient("customer_1@sakilacustomer.org")
                 .subject("Rental Confirmation")
@@ -149,7 +148,7 @@ class NotificationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.id").value(notificationId))
-                .andExpect(jsonPath("$.rentalId").value(101));
+                .andExpect(jsonPath("$.rentalId").value(101L));
 
         verify(notificationRepository).findById(notificationId);
     }

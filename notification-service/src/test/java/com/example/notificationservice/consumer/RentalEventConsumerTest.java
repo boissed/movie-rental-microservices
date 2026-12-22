@@ -26,7 +26,7 @@ class RentalEventConsumerTest {
     void handleRentalCreated_DelegatesToNotificationService() {
         // Arrange
         RentalEventDto event = RentalEventDto.builder()
-                .rentalId(100)
+                .rentalId(100L)
                 .customerId(1L)
                 .inventoryId(200L)
                 .staffId(1L)
@@ -44,7 +44,7 @@ class RentalEventConsumerTest {
     void handleRentalReturned_DelegatesToNotificationService() {
         // Arrange
         RentalReturnEventDto event = RentalReturnEventDto.builder()
-                .rentalId(100)
+                .rentalId(100L)
                 .customerId(1L)
                 .inventoryId(200L)
                 .returnDate(LocalDateTime.now())
