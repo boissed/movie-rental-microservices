@@ -11,7 +11,7 @@ spring.rabbitmq.username=guest
 spring.rabbitmq.password=guest
 
 # RabbitMQ Exchange, Queues & Routing Keys
-app.rabbitmq.exchange=rental.exchange
+app.rabbitmq.exchange=rental-events
 app.rabbitmq.queues.rental-created=notification.rental.created.queue
 app.rabbitmq.queues.rental-returned=notification.rental.returned.queue
 app.rabbitmq.routing-key.rental-created=rental.created
