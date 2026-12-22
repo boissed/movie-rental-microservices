@@ -1,6 +1,8 @@
 package com.example.rentalservice.service;
 
+import com.example.rentalservice.client.CustomerClient;
 import com.example.rentalservice.client.FilmClient;
+import com.example.rentalservice.client.dto.CustomerResponse;
 import com.example.rentalservice.client.dto.FilmResponse;
 import com.example.rentalservice.dto.PagedResponse;
 import com.example.rentalservice.dto.RentalDto;
@@ -30,6 +32,7 @@ public class RentalService {
     private final RentalRepository rentalRepository;
     private final RentalEventPublisher eventPublisher;
     private final FilmClient filmClient;
+    private final CustomerClient customerClient;
 
     @Transactional
     public RentalDto createRental(RentalRequestDto requestDto) {
@@ -52,11 +55,19 @@ public class RentalService {
         // 3. Resolve film title via film-service
         RentalDto responseDto = enrichWithFilmTitle(created);
 
-        // 4. Publish rental created event
+        // 4. Resolve customer email via customer-service
+        String customerEmail = customerClient.getCustomerById(requestDto.customerId())
+                .map(CustomerResponse::email)
+                .orElse(null);
+
+        // 5. Publish enriched rental created event
         RentalEventDto event = RentalEventDto.builder()
                 .rentalId(responseDto.rentalId())
                 .customerId(requestDto.customerId())
+                .customerEmail(customerEmail)
                 .inventoryId(requestDto.inventoryId())
+                .filmId(responseDto.filmId())
+                .filmTitle(responseDto.filmTitle())
                 .staffId(requestDto.staffId())
                 .rentalDate(rentalDate)
                 .build();
@@ -73,29 +84,49 @@ public class RentalService {
             throw new IllegalArgumentException("Rental ID must not be null and must be a positive number");
         }
 
-        // 1. Verify rental exists
+        // 1. Verify rental exists (joined with inventory to obtain filmId)
         RentalDto existing = rentalRepository.findById(rentalId)
                 .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + rentalId));
 
-        // 2. If already returned, return the event without publishing duplicate
+        // 2. Resolve metadata (film title and customer email)
+        String filmTitle = resolveFilmTitle(existing.filmId());
+        String customerEmail = customerClient.getCustomerById(existing.customerId())
+                .map(CustomerResponse::email)
+                .orElse(null);
+
+        // 3. If already returned, return the event without publishing duplicate
         if (existing.returnDate() != null) {
             log.warn("Rental with ID {} was already returned on {}", rentalId, existing.returnDate());
             return RentalReturnEventDto.builder()
                     .rentalId(existing.rentalId())
                     .customerId(existing.customerId())
+                    .customerEmail(customerEmail)
                     .inventoryId(existing.inventoryId())
+                    .filmId(existing.filmId())
+                    .filmTitle(filmTitle)
                     .returnDate(existing.returnDate())
                     .build();
         }
 
-        // 3. Update return_date and map directly into event DTO
+        // 4. Update return_date in DB
         LocalDateTime returnDate = LocalDateTime.now();
         RentalReturnEventDto returnEvent = rentalRepository.updateReturnDate(rentalId, returnDate)
                 .orElseThrow(() -> new RentalNotFoundException("Failed to update return for rental ID: " + rentalId));
 
-        // 4. Publish return event
-        eventPublisher.publishRentalReturned(returnEvent);
-        return returnEvent;
+        // 5. Build enriched return event
+        RentalReturnEventDto enrichedReturnEvent = RentalReturnEventDto.builder()
+                .rentalId(returnEvent.rentalId())
+                .customerId(returnEvent.customerId())
+                .customerEmail(customerEmail)
+                .inventoryId(returnEvent.inventoryId())
+                .filmId(existing.filmId())
+                .filmTitle(filmTitle)
+                .returnDate(returnEvent.returnDate())
+                .build();
+
+        // 6. Publish return event
+        eventPublisher.publishRentalReturned(enrichedReturnEvent);
+        return enrichedReturnEvent;
     }
 
     @Transactional(readOnly = true)
@@ -140,9 +171,7 @@ public class RentalService {
             return dto;
         }
 
-        String filmTitle = filmClient.getFilmById(dto.filmId())
-                .map(FilmResponse::title)
-                .orElse(null);
+        String filmTitle = resolveFilmTitle(dto.filmId());
 
         return RentalDto.builder()
                 .rentalId(dto.rentalId())
@@ -154,5 +183,14 @@ public class RentalService {
                 .returnDate(dto.returnDate())
                 .staffId(dto.staffId())
                 .build();
+    }
+
+    private String resolveFilmTitle(Long filmId) {
+        if (filmId == null) {
+            return null;
+        }
+        return filmClient.getFilmById(filmId)
+                .map(FilmResponse::title)
+                .orElse(null);
     }
 }
