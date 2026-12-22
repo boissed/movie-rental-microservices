@@ -1,17 +1,17 @@
 # Rental Service
 
-A Spring Boot microservice responsible for handling rental transactions, processing film returns, managing customer rental history, enriching rental records with film titles from **film-service**, and publishing event notifications to RabbitMQ using **JOOQ**, **Liquibase**, and **Spring RestClient** over an isolated **rental_db** MariaDB database.
+A Spring Boot microservice responsible for handling rental transactions, processing film returns, managing customer rental history, enriching rental records with film and customer metadata, and publishing self-contained domain events ("fat events") to RabbitMQ using **JOOQ**, **Liquibase**, and **Spring RestClient** over an isolated **rental_db** MariaDB database.
 
 ---
 
-## 🚀 Features
+##  Features
 
 * **Database-per-Service Isolation**: Completely decoupled from other services with its own dedicated database (`rental_db`).
 * **Automated Database Migrations**: Uses **Liquibase** for version-controlled schema evolution and seed data (`inventory`, `rental`).
-* **Inter-Service Data Enrichment**: Integrates with `film-service` via synchronous **Spring `RestClient`** (`FilmClient`) to enrich rental payloads with `filmId` and `filmTitle`.
+* **Inter-Service Data Enrichment**: Integrates with `film-service` (`FilmClient`) and `customer-service` (`CustomerClient`) via synchronous **Spring `RestClient`** to enrich rental payloads and events.
+* **Enriched Domain Events ("Fat Events")**: Publishes self-contained `rental.created` and `rental.returned` events to RabbitMQ with complete customer and film context (`customerEmail`, `filmId`, `filmTitle`), eliminating downstream lookup overhead for consumers like `notification-service`.
 * **Inventory Availability Enforcement**: Prevents double-rentals by checking active rental return status before confirming new transactions.
 * **Customer Rental History with 1-Based Pagination**: Fetch customer rental history with customizable page number, page size, and dynamic sorting.
-* **Event-Driven Messaging (RabbitMQ)**: Publishes `rental.created` and `rental.returned` events to a dedicated topic exchange.
 * **Type-Safe SQL via JOOQ**: DSL queries with compile-time safety across `rental` and `inventory`.
 * **Consistent 64-bit Identifiers**: Standardized on `Long` for all entity and relational identifiers (`rentalId`, `customerId`, `filmId`, `inventoryId`, `staffId`).
 * **API Documentation**: Interactive Swagger/OpenAPI documentation.
@@ -42,6 +42,7 @@ spring.liquibase.enabled=true
 
 # Inter-Service Communication
 app.services.film-service.url=http://localhost:8081
+app.services.customer-service.url=http://localhost:8083
 
 # RabbitMQ Configuration
 spring.rabbitmq.host=localhost
@@ -63,9 +64,9 @@ app.pagination.default-sort-direction=ASC
 
 ---
 
-## 🏗️ Inter-Service Architecture (`RestClient`)
+## ️ Inter-Service Architecture (`RestClient`)
 
-To maintain clean database boundaries, `rental_db` stores `inventory` (with `film_id`) and `rental` records, but does not duplicate film metadata (titles, descriptions, ratings). Film details are fetched on demand via synchronous HTTP communication:
+To maintain clean database boundaries, `rental_db` stores `inventory` (with `film_id`) and `rental` records, but does not duplicate customer profiles or film metadata. Downstream metadata is fetched on demand via synchronous HTTP communication:
 
 ```
 Client (Postman / customer-service / UI)
@@ -73,16 +74,20 @@ Client (Postman / customer-service / UI)
                  ▼
        [ rental-service ] (Port 8082)
   1. Executes SQL join (`RENTAL` ⨝ `INVENTORY`) to retrieve rentals and associated `film_id`.
-  2. Calls `FilmClient` (Spring 6 `RestClient`).
+  2. Resolves film metadata via `FilmClient` (HTTP GET http://localhost:8081/api/films/{filmId}).
+  3. Resolves customer email via `CustomerClient` (HTTP GET http://localhost:8083/api/customers/{customerId}).
                  │
-                 ▼ (HTTP GET http://localhost:8081/api/films/{filmId})
-        [ film-service ] (Port 8081)
-  3. Returns film details (`FilmWithActorsDTO`).
-                 │
-                 ▼
-       [ rental-service ]
-  4. Tolerant Reader (`FilmResponse`) maps `filmTitle` and safely ignores extraneous upstream fields (e.g. `actors`).
-  5. Enriches and returns `RentalDto` / `PagedResponse<RentalDto>` to the caller.
+                 ├──────────────────────────────┐
+                 ▼                              ▼
+      [ HTTP Response to Caller ]     [ RabbitMQ Topic Exchange ]
+     Returns enriched RentalDto        Publishes Enriched "Fat Event"
+     { rentalId, filmTitle, ... }      (rental.created / rental.returned)
+                                       { customerEmail, filmTitle, ... }
+                                                │
+                                                ▼
+                                    [ notification-service ] (Port 8084)
+                                    Consumes self-contained event without
+                                    making extra downstream HTTP calls!
 ```
 
 ---
@@ -91,71 +96,65 @@ Client (Postman / customer-service / UI)
 
 * **`RestClientConfig`**:
   * *Where it is used*: Application startup configuration class.
-  * *What it does*: Configures the `RestClient` bean using Spring Boot's builder and binds the `app.services.film-service.url` base URL.
+  * *What it does*: Configures named `RestClient` beans (`filmServiceClient`, `customerServiceClient`) using Spring Boot's auto-configured builder and binds their respective service base URLs.
   * *How it changes for new calls*:
-    * For another call to `film-service`: **No change** (reuses the same bean).
-    * For a call to a *different* service (e.g. `staff-service`): Add a new `@Bean` (e.g., `staffServiceClient`) with that service's base URL.
+    * For another call to `film-service` or `customer-service`: **No change** (reuses existing bean).
+    * For a call to a *different* service (e.g. `staff-service`): Add a new `@Bean` with that service's base URL.
 
-* **`FilmClient`**:
-  * *Where it is used*: Injected into `RentalService` to execute HTTP calls to `film-service`.
-  * *What it does*: Sends HTTP requests, catches HTTP errors / 404s, and deserializes the film payload into `FilmResponse`.
-  * *How it changes for new calls*:
-    * For another call to `film-service`: **Add a new method** inside `FilmClient` (e.g., `searchFilms(...)`).
-    * For a call to a *different* service: Create a **new Client class** (e.g., `CustomerClient`).
+* **`FilmClient` & `CustomerClient`**:
+  * *Where they are used*: Injected into `RentalService` to execute HTTP calls to downstream services.
+  * *What they do*: Send HTTP requests, catch HTTP errors / 404s, and deserialize payloads into tolerant DTO records (`FilmResponse`, `CustomerResponse`).
+  * *How they change for new calls*: Add a new method inside the respective client class for new endpoint paths.
 
-* **`FilmResponse`**:
-  * *Where it is used*: Return type inside `FilmClient` and mapped by `RentalService`.
-  * *What it does*: DTO record modeling the subset of film metadata needed by `rental-service`, annotated with `@JsonIgnoreProperties(ignoreUnknown = true)` for resilient forward/backward compatibility.
-  * *How it changes for new calls*: Add a **new DTO record** whenever a new endpoint returns a distinct JSON response schema.
+* **`FilmResponse` & `CustomerResponse`**:
+  * *Where they are used*: Return types inside client classes and mapped by `RentalService`.
+  * *What they do*: DTO records modeling the exact subset of metadata needed by `rental-service`, annotated with `@JsonIgnoreProperties(ignoreUnknown = true)` for resilient forward/backward compatibility.
 
 ---
 
 ### Exception & Error Propagation Flow
 
 ```
-[ Client / Postman / customer-service ]
-           │  1. GET /api/rentals/customer/{customerId}
-           ▼
-[ RentalController ]
-           │  2. Calls RentalService.getCustomerRentalHistory(customerId, pageable)
-           ▼
-[ RentalService ]
-           │  3. Validates customerId > 0 (throws IllegalArgumentException if invalid)
-           │  4. Fetches rentals from rentalRepository (joined with inventory for filmId)
-           │  5. Iterates through rentals and calls FilmClient.getFilmById(filmId)
-           ▼
-[ FilmClient (RestClient) ]
-           │  6. HTTP GET http://localhost:8081/api/films/{filmId}
-           │     ├─ 200 OK ──────────▶ Extracts film title ─────────▶ Enriches RentalDto with filmTitle
-           │     ├─ 404 NOT FOUND ────▶ Logs info & returns empty ──▶ Enriches RentalDto with null filmTitle
-           │     └─ 4xx / 5xx / Timeout ──▶ Logs error & returns empty ──▶ Graceful fallback (preserves rental history)
-           ▼
-[ RentalController ]
-           │  7. Returns 200 OK with PagedResponse<RentalDto>
-           ▼
 [ Client / Postman ]
-              8. Receives: 200 OK (Enriched rental history)
+         │  1. POST /api/rentals OR PUT /api/rentals/{id}/return
+         ▼
+[ RentalController ]
+         │  2. Calls RentalService.createRental / processReturn
+         ▼
+[ RentalService ]
+         │  3. Persists transaction to rental_db
+         │  4. Calls FilmClient.getFilmById(filmId) & CustomerClient.getCustomerById(customerId)
+         ▼
+[ FilmClient / CustomerClient (RestClient) ]
+         │  5. HTTP GET to film-service (8081) / customer-service (8083)
+         │     ├─ 200 OK ──────────▶ Extracts film title / customer email ──▶ Populates Fat Event
+         │     ├─ 404 NOT FOUND ────▶ Logs info & returns Optional.empty() ──▶ Sets null in Fat Event
+         │     └─ 4xx/5xx/Timeout ──▶ Logs error & returns Optional.empty() ──▶ Resilient fallback
+         ▼
+[ RentalEventPublisher ]
+         │  6. Publishes enriched RentalEventDto / RentalReturnEventDto to RabbitMQ
+         ▼
+[ Client / Postman ]
+            7. Receives: 201 CREATED / 200 OK (Transaction confirmed)
 ```
 
 ---
 
-### `film-service` Integration Error Handling
+### Downstream Integration Resilience Design
 
-| Response from `film-service` (Downstream) | Internal Behavior in `rental-service` | Response Sent to Client / Caller |
+| Downstream Response | Internal Behavior in `rental-service` | Event / Client Result |
 |---|---|---|
-| `200 OK` (with film details) | Deserializes `FilmResponse`, sets `filmTitle` | `200 OK` (Rental with resolved `filmTitle`) |
-| `404 NOT FOUND` | Film record not found in `film_db` | `200 OK` (Rental with `filmTitle: null`) |
-| `400 BAD REQUEST` | Downstream rejected internal request | `200 OK` (Graceful fallback, `filmTitle: null`) |
-| `500 INTERNAL SERVER ERROR` | Downstream service crashed or had database error | `200 OK` (Graceful fallback, `filmTitle: null`) |
-| Connection Refused / Timeout | Downstream service is offline / unreachable | `200 OK` (Graceful fallback, `filmTitle: null`) |
+| `200 OK` (with metadata) | Deserializes JSON, extracts `filmTitle` / `email` | Event published with complete metadata |
+| `404 NOT FOUND` | Metadata not found in downstream database | Event published with `filmTitle: null` / `customerEmail: null` |
+| `400 BAD REQUEST` | Downstream rejected internal request | Graceful fallback, operation succeeds |
+| `500 INTERNAL SERVER ERROR` | Downstream service crashed | Graceful fallback, operation succeeds |
+| Connection Refused / Timeout | Downstream service is offline / unreachable | Graceful fallback, operation succeeds |
 
-### Criticality & Resilience Design
-* **Read-Side Enrichment (`GET` rental history / film title lookup):** Non-blocking and resilient. If `film-service` is temporarily down, `rental-service` does **not** fail the entire request; it gracefully serves the rental transaction with `filmTitle: null`.
-* **Write Operations (`POST /api/rentals`):** Creates the rental transaction and publishes the `rental.created` event regardless of downstream film enrichment status.
+> 🛡️ **Resilience Guarantee**: Downstream metadata lookups are **non-blocking**. If `customer-service` or `film-service` is temporarily offline, `rental-service` still successfully commits the rental transaction to `rental_db` and publishes the event rather than failing the customer's checkout!
 
 ---
 
-## 🛠️ Infrastructure & Prerequisites
+## ️ Infrastructure & Prerequisites
 
 ### 1. MariaDB (Isolated Rental Database)
 * **Port**: `3306`
@@ -193,10 +192,10 @@ docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
 
 ---
 
-## 📡 API Endpoints
+##  API Endpoints
 
 ### 1. Create a New Rental
-Creates a new rental record for available inventory, enriches it with film metadata from `film-service`, and publishes a `rental.created` event to RabbitMQ.
+Creates a new rental record for available inventory, enriches it with film metadata from `film-service`, resolves `customerEmail` from `customer-service`, and publishes an enriched `rental.created` event to RabbitMQ.
 
 * **URL**: `POST /api/rentals`
 * **Headers**: `Content-Type: application/json`
@@ -227,7 +226,7 @@ curl -X POST http://localhost:8082/api/rentals \
 ---
 
 ### 2. Process a Rental Return
-Marks an active rental as returned by setting the return date and publishes a `rental.returned` event to RabbitMQ.
+Marks an active rental as returned by setting the return date, resolves film and customer details, and publishes an enriched `rental.returned` event to RabbitMQ.
 
 * **URL**: `PUT /api/rentals/{id}/return`
 * **Example Request**:
@@ -239,7 +238,10 @@ curl -X PUT http://localhost:8082/api/rentals/16051/return
 {
   "rentalId": 16051,
   "customerId": 1,
+  "customerEmail": "MARY.SMITH@sakilacustomer.org",
   "inventoryId": 1,
+  "filmId": 1,
+  "filmTitle": "ACADEMY DINOSAUR",
   "returnDate": "2026-08-31T16:35:00"
 }
 ```
@@ -295,7 +297,7 @@ curl "http://localhost:8082/api/rentals/customer/1?page=1&size=2&sort=rentalDate
 
 ---
 
-## 📨 RabbitMQ Event Contracts
+##  RabbitMQ Event Contracts ("Fat Events")
 
 Events are published to the `TopicExchange` **`rental-events`**.
 
@@ -309,7 +311,10 @@ Events are published to the `TopicExchange` **`rental-events`**.
 {
   "rentalId": 16051,
   "customerId": 1,
+  "customerEmail": "MARY.SMITH@sakilacustomer.org",
   "inventoryId": 1,
+  "filmId": 1,
+  "filmTitle": "ACADEMY DINOSAUR",
   "staffId": 1,
   "rentalDate": "2026-08-31T16:22:20"
 }
@@ -325,14 +330,17 @@ Events are published to the `TopicExchange` **`rental-events`**.
 {
   "rentalId": 16051,
   "customerId": 1,
+  "customerEmail": "MARY.SMITH@sakilacustomer.org",
   "inventoryId": 1,
+  "filmId": 1,
+  "filmTitle": "ACADEMY DINOSAUR",
   "returnDate": "2026-08-31T16:35:00"
 }
 ```
 
 ---
 
-## 📖 Swagger / OpenAPI Documentation
+##  Swagger / OpenAPI Documentation
 
 Once the service is running, explore and test the endpoints via Swagger UI:
 
@@ -341,20 +349,21 @@ Once the service is running, explore and test the endpoints via Swagger UI:
 
 ---
 
-## 🧪 API Testing & Prerequisites
+##  API Testing & Prerequisites
 
 ### Prerequisites for End-to-End Testing (Postman)
-Because `rental-service` enriches metadata from downstream services and publishes events, ensure the following are running:
+Because `rental-service` enriches metadata from downstream services and publishes events, ensure the following components are running:
 
 | Component | Port | Role in Rental Flow |
 |---|---|---|
 | **`rental-service`** | `8082` | Primary entry point (manages `rental_db`, rentals, and returns) |
 | **`film-service`** | `8081` | Provides film titles and metadata (called by `FilmClient`) |
-| **RabbitMQ** | `5672` / `15672` | Receives asynchronous `rental.created` and `rental.returned` events |
+| **`customer-service`** | `8083` | Provides customer emails (called by `CustomerClient`) |
+| **RabbitMQ** | `5672` / `15672` | Receives asynchronous `rental.created` and `rental.returned` fat events |
 
 ---
 
-## 🛠️ How to Run & Build
+## ️ How to Run & Build
 
 ```bash
 # 1. Start RabbitMQ (Docker Desktop must be running)
