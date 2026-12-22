@@ -5,12 +5,12 @@ import java.time.LocalDateTime;
 
 @Builder
 public record NotificationDto(
-    String id,
-    Long customerId,
-    Integer rentalId,
-    String eventType,
-    String recipient,
-    String subject,
-    String message,
-    LocalDateTime createdAt
+        String id,
+        Long customerId,
+        Long rentalId,
+        String eventType,
+        String recipient,
+        String subject,
+        String message,
+        LocalDateTime createdAt
 ) {}
