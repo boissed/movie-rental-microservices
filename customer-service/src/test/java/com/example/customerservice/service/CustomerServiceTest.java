@@ -372,29 +372,35 @@ class CustomerServiceTest {
         LocalDateTime now = LocalDateTime.now();
 
         RentalItemResponse activeRental1 = RentalItemResponse.builder()
-                .rentalId(101)
+                .rentalId(101L)
                 .rentalDate(now.minusDays(2))
                 .inventoryId(1L)
                 .customerId(1L)
                 .staffId(1L)
+                .filmId(10L)
+                .filmTitle("Movie A")
                 .returnDate(null) // Active
                 .build();
 
         RentalItemResponse returnedRental = RentalItemResponse.builder()
-                .rentalId(102)
+                .rentalId(102L)
                 .rentalDate(now.minusDays(5))
                 .inventoryId(2L)
                 .customerId(1L)
                 .staffId(1L)
+                .filmId(20L)
+                .filmTitle("Movie B")
                 .returnDate(now.minusDays(1)) // Returned
                 .build();
 
         RentalItemResponse activeRental2 = RentalItemResponse.builder()
-                .rentalId(103)
+                .rentalId(103L)
                 .rentalDate(now.minusHours(3))
                 .inventoryId(3L)
                 .customerId(1L)
                 .staffId(1L)
+                .filmId(30L)
+                .filmTitle("Movie C")
                 .returnDate(null) // Active
                 .build();
 
@@ -408,11 +414,15 @@ class CustomerServiceTest {
         // Assert
         assertNotNull(result);
         assertEquals(2, result.size());
-        assertEquals(101, result.get(0).rentalId());
-        assertEquals(1, result.get(0).inventoryId());
+        assertEquals(101L, result.get(0).rentalId());
+        assertEquals(1L, result.get(0).inventoryId());
+        assertEquals(10L, result.get(0).filmId());
+        assertEquals("Movie A", result.get(0).filmTitle());
         assertNull(result.get(0).returnDate());
-        assertEquals(103, result.get(1).rentalId());
-        assertEquals(3, result.get(1).inventoryId());
+        assertEquals(103L, result.get(1).rentalId());
+        assertEquals(3L, result.get(1).inventoryId());
+        assertEquals(30L, result.get(1).filmId());
+        assertEquals("Movie C", result.get(1).filmTitle());
         assertNull(result.get(1).returnDate());
 
         verify(customerRepository).existsById(customerId);
