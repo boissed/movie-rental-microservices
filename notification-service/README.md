@@ -1,68 +1,49 @@
 # Notification Service
 
-Part of the **movie-rental-microservices** architecture.  
-Responsible for consuming asynchronous rental events from RabbitMQ, formatting customer notification messages, simulating email delivery via structured logs, and keeping a queryable notification history.
+A Spring Boot microservice responsible for consuming asynchronous rental domain events (`rental.created`, `rental.returned`) from RabbitMQ, formatting customer notification messages, simulating email delivery via structured logging, and maintaining a queryable in-memory notification history with 1-based pagination.
 
 ---
 
-## Tech Stack
-- **Java 17**
-- **Spring Boot 3.x (Spring MVC)**
-- **RabbitMQ** (AMQP for asynchronous event-driven consumption)
-- **In-Memory Store** (Thread-safe `ConcurrentLinkedDeque` repository, extensible to jOOQ/MariaDB)
-- **SpringDoc OpenAPI / Swagger UI**
-- **Lombok**
-- **Jakarta Validation**
+## 🚀 Features
+
+* **Event-Driven Architecture (RabbitMQ)**: Asynchronously consumes `rental.created` and `rental.returned` events emitted by `rental-service`.
+* **In-Memory Notification Store**: Thread-safe `ConcurrentLinkedDeque` repository (`InMemoryNotificationRepository`) maintaining recent notification history without external database dependencies.
+* **Notification Formatting & Email Simulation**: Assembles structured email messages per event and dispatches simulated email logs to the console.
+* **Paginated Notification History**: Provides 1-based indexed REST pagination and dynamic customer-specific notification queries.
+* **Consistent 64-bit Identifiers**: Standardized on `Long` for all relational identifiers (`rentalId`, `customerId`, `inventoryId`, `staffId`).
+* **API Documentation**: Interactive Swagger/OpenAPI documentation.
 
 ---
 
-## Infrastructure & Prerequisites
+## ⚙️ Configuration & Port
 
-### RabbitMQ (Docker)
+* **Default Port**: `8084`
+* **Storage**: In-memory repository (No relational database required)
 
-> **Prerequisite:** Ensure **Docker Desktop** is installed and running before executing the commands below.
-
-1. **Create and run the container (first time only):**
-```bash
-docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
-```
-- **AMQP Port:** `5672`
-- **Management UI:** [http://localhost:15672](http://localhost:15672)
-- **Default Username:** `guest`
-- **Default Password:** `guest`
-
-#### Managing the Docker Container
-
-- **Stop the container:** `docker stop rabbitmq`
-- **Start existing container:** `docker start rabbitmq`
-- **View logs:** `docker logs -f rabbitmq`
-
-
----
-
-## Service Configuration
-
-The service runs on port `8084`.
-
-Key properties in `application.properties`:
+### Key Properties (`application.properties`)
 ```properties
 server.port=8084
 spring.application.name=notification-service
 
-# RabbitMQ Configuration
+# RabbitMQ Connection Details
 spring.rabbitmq.host=localhost
 spring.rabbitmq.port=5672
 spring.rabbitmq.username=guest
 spring.rabbitmq.password=guest
 
-# RabbitMQ Exchange, Queues & Routing Keys
+# RabbitMQ Exchange & Queue Configuration
 app.rabbitmq.exchange=rental-events
 app.rabbitmq.queues.rental-created=notification.rental.created.queue
 app.rabbitmq.queues.rental-returned=notification.rental.returned.queue
 app.rabbitmq.routing-key.rental-created=rental.created
 app.rabbitmq.routing-key.rental-returned=rental.returned
 
-# Pagination Configuration (1-indexed pages)
+# Common-Config: OpenAPI Metadata
+app.openapi.title=Notification Service API
+app.openapi.version=1.0
+app.openapi.description=RESTful API and RabbitMQ consumer for handling rental notifications
+
+# Common-Config: Pagination Defaults
 app.pagination.min-page-size=1
 app.pagination.max-page-size=100
 app.pagination.default-page-size=20
@@ -70,33 +51,140 @@ app.pagination.default-sort-property=createdAt
 app.pagination.default-sort-direction=DESC
 ```
 
+---
+
+## 🏗️ Event-Driven Architecture Flow
+
+```
+[ rental-service ] (Port 8082)
+       │
+       ├─ Emits `rental.created`  ───┐
+       └─ Emits `rental.returned` ───┤
+                                     ▼
+                      [ RabbitMQ: rental-events (Topic Exchange) ]
+                                     │
+                     ┌───────────────┴───────────────┐
+                     ▼                               ▼
+       [ notification.rental.created.queue ]   [ notification.rental.returned.queue ]
+                     │                               │
+                     └───────────────┬───────────────┘
+                                     ▼
+                      [ notification-service ] (Port 8084)
+                         1. `RentalEventConsumer` consumes payload
+                         2. `NotificationService` formats subject and message body
+                         3. Logs simulated email dispatch to console
+                         4. Persists record in `InMemoryNotificationRepository`
+```
 
 ---
 
-## API Documentation (Swagger UI)
+## 🛠️ Infrastructure & Prerequisites
 
-Interactive OpenAPI / Swagger documentation is available when the service is running:
+### RabbitMQ (Docker)
 
-- **Swagger UI:** [http://localhost:8084/swagger-ui.html](http://localhost:8084/swagger-ui.html)
-- **OpenAPI JSON Docs:** [http://localhost:8084/v3/api-docs](http://localhost:8084/v3/api-docs)
+> **Important**: **Docker Desktop must be running** on your system for both Docker Desktop UI and CLI commands inside IntelliJ to work.
+
+#### Option A: Managing via Docker Desktop UI
+* Open **Docker Desktop** ➔ Go to **Containers**.
+* Locate the `rabbitmq` container and click the **Start (▶)** or **Stop (⏹)** button.
+
+#### Option B: Managing via IntelliJ Terminal (CLI)
+```bash
+# Start the existing RabbitMQ container
+docker start rabbitmq
+
+# Stop the container
+docker stop rabbitmq
+
+# View RabbitMQ logs
+docker logs -f rabbitmq
+```
+
+*(First time setup only, if container does not exist yet)*:
+```bash
+docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+```
+
+* **AMQP Port**: `5672`
+* **Management UI**: [http://localhost:15672](http://localhost:15672)
+* **Default Credentials**: Username `guest` / Password `guest`
 
 ---
 
-## REST Endpoints
+## 📡 API Endpoints
 
 ### 1. Get All Notifications (Paginated)
-Fetches a paginated history of all dispatched notifications (ordered by creation date descending).
+Fetches a paginated history of all dispatched notifications, sorted by creation date descending. Uses **1-based** page indexing.
 
-- **Method:** `GET`
-- **URL:** `/api/notifications`
-- **URL with params:** `/api/notifications?page=1&size=10`
-- **Query Parameters:**
-    - `page` *(optional, default: 1)*: 1-based page index.
-    - `size` *(optional, default: 20)*: Number of items per page (min: 1, max: 100).
-- **Response Status:** `200 OK`
+* **URL**: `GET /api/notifications`
+* **Query Parameters**:
+    * `page` (optional, default: `1`, minimum: `1`): Page number (1-based index).
+    * `size` (optional, default: `20`, min: `1`, max: `100`): Items per page.
+* **Example Request**:
+```bash
+curl "http://localhost:8084/api/notifications?page=1&size=10"
+```
+* **Sample Response (`200 OK`)**:
+```json
+{
+  "data": [
+    {
+      "id": "e4b5c6d7-8e9f-4a1b-9c2d-3e4f5a6b7c8d",
+      "customerId": 1,
+      "rentalId": 16051,
+      "eventType": "RENTAL_CREATED",
+      "recipient": "customer_1@sakilacustomer.org",
+      "subject": "Rental Confirmation - Rental #16051",
+      "message": "Dear Customer 1, your rental #16051 for item #1 was successfully registered on 2026-08-31T16:22:20.",
+      "createdAt": "2026-08-31T16:22:21"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "size": 10,
+    "total": 1,
+    "totalPages": 1
+  }
+}
+```
 
-#### Example Response
+---
 
+### 2. Get Notifications by Customer ID
+Fetches all notifications dispatched to a specific customer.
+
+* **URL**: `GET /api/notifications/customer/{customerId}`
+* **Example Request**:
+```bash
+curl "http://localhost:8084/api/notifications/customer/1"
+```
+* **Sample Response (`200 OK`)**:
+```json
+[
+  {
+    "id": "e4b5c6d7-8e9f-4a1b-9c2d-3e4f5a6b7c8d",
+    "customerId": 1,
+    "rentalId": 16051,
+    "eventType": "RENTAL_CREATED",
+    "recipient": "customer_1@sakilacustomer.org",
+    "subject": "Rental Confirmation - Rental #16051",
+    "message": "Dear Customer 1, your rental #16051 for item #1 was successfully registered on 2026-08-31T16:22:20.",
+    "createdAt": "2026-08-31T16:22:21"
+  }
+]
+```
+
+---
+
+### 3. Get Notification by ID
+Fetches a single notification record by its UUID identifier.
+
+* **URL**: `GET /api/notifications/{id}`
+* **Example Request**:
+```bash
+curl "http://localhost:8084/api/notifications/e4b5c6d7-8e9f-4a1b-9c2d-3e4f5a6b7c8d"
+```
+* **Sample Response (`200 OK`)**:
 ```json
 {
   "id": "e4b5c6d7-8e9f-4a1b-9c2d-3e4f5a6b7c8d",
@@ -109,145 +197,93 @@ Fetches a paginated history of all dispatched notifications (ordered by creation
   "createdAt": "2026-08-31T16:22:21"
 }
 ```
+
 ---
 
-### 2. Get Notifications by Customer ID
-Fetches all notifications sent to a specific customer.
-
-- **Method:** `GET`
-- **URL:** `/api/notifications/customer/{customerId}`
-- **Example Request:** `GET /api/notifications/customer/1`
-- **Response Status:** `200 OK`
-
-#### Example Response
-```
-json 
-[ { 
-  "id": "e4b5c6d7-8e9f-4a1b-9c2d-3e4f5a6b7c8d", 
-  "customerId": 1, 
-  "rentalId": 16051, 
-  "eventType": "RENTAL_CREATED", 
-  "recipient": "customer_1@sakilacustomer.org", 
-  "subject": "Rental Confirmation - Rental #16051", 
-  "message": "Dear Customer 1, your rental #16051 for item #1 was successfully registered on 2026-08-31T16:22:20.", 
-  "createdAt": "2026-08-31T16:22:21" } ]
-```
----
-### 3. Get Notification by ID
-Fetches the details of a single notification by its UUID.
-
-- **Method:** `GET`
-- **URL:** `/api/notifications/{id}`
-- **Example Request:** `GET /api/notifications/e4b5c6d7-8e9f-4a1b-9c2d-3e4f5a6b7c8d`
-- **Response Status:** `200 OK`
-
-#### Example Response
-```json 
-{ 
-  "id": "e4b5c6d7-8e9f-4a1b-9c2d-3e4f5a6b7c8d", 
-  "customerId": 1, 
-  "rentalId": 16051, 
-  "eventType": "RENTAL_CREATED", 
-  "recipient": "customer_1@sakilacustomer.org", 
-  "subject": "Rental Confirmation - Rental #16051", 
-  "message": "Dear Customer 1, your rental #16051 for item #1 was successfully registered on 2026-08-31T16:22:20.", 
-  "createdAt": "2026-08-31T16:22:21" }
-```
----
-## RabbitMQ Event Consumers
+## 📨 RabbitMQ Event Consumers
 
 The service consumes events published to the **`rental-events`** topic exchange.
 
 ### 1. `rental.created` Consumer
-- **Queue:** `notification.rental.created.queue`
-- **Routing Key:** `rental.created`
-- **Incoming Payload (`RentalEventDto`):**
+* **Queue**: `notification.rental.created.queue`
+* **Routing Key**: `rental.created`
+* **Payload (`RentalEventDto`)**:
 ```json
-{ 
-  "rentalId": 16051, 
-  "customerId": 1, 
-  "inventoryId": 1, 
-  "staffId": 1, 
+{
+  "rentalId": 16051,
+  "customerId": 1,
+  "inventoryId": 1,
+  "staffId": 1,
   "rentalDate": "2026-08-31T16:22:20"
 }
 ```
-
-- **Action:** Generates a rental confirmation message, logs simulated email dispatch to console, and stores a `RENTAL_CREATED` notification.
+* **Action**: Generates a rental confirmation message, logs simulated email dispatch to console, and stores a `RENTAL_CREATED` notification record.
 
 ---
 
 ### 2. `rental.returned` Consumer
-- **Queue:** `notification.rental.returned.queue`
-- **Routing Key:** `rental.returned`
-- **Incoming Payload (`RentalReturnEventDto`):**
-
-```json 
-{ 
-  "rentalId": 16051, 
-  "customerId": 1, 
-  "inventoryId": 1, 
+* **Queue**: `notification.rental.returned.queue`
+* **Routing Key**: `rental.returned`
+* **Payload (`RentalReturnEventDto`)**:
+```json
+{
+  "rentalId": 16051,
+  "customerId": 1,
+  "inventoryId": 1,
   "returnDate": "2026-08-31T16:35:00"
 }
 ```
-
-- **Action:** Generates a rental return confirmation message, logs simulated email dispatch to console, and stores a `RENTAL_RETURNED` notification.
-
-## Error Handling
-
-The service handles exceptions centrally via `@RestControllerAdvice` and returns standardized JSON error responses matching other microservices.
-
-### Error Response Schema
-
-```json 
-{ 
-  "timestamp": "2026-08-31T16:40:00", 
-  "status": 404, 
-  "error": "Not Found", 
-  "message": "Notification with ID uuid-999 was not found"
-} 
-```
-
-
-### Handled Status Codes
-
-| HTTP Status | Error Type | Scenario / Cause |
-|---|---|---|
-| `400 BAD REQUEST` | `Validation Error` | Invalid request payload or parameter type mismatch |
-| `404 NOT FOUND` | `Resource Not Found` | Requested notification ID does not exist |
-| `500 INTERNAL SERVER ERROR` | `Server Error` | Unhandled runtime exception |
+* **Action**: Generates a rental return confirmation message, logs simulated email dispatch to console, and stores a `RENTAL_RETURNED` notification record.
 
 ---
 
-## Testing
+## 📖 Swagger / OpenAPI Documentation
 
-The project includes unit and slice tests covering the service, consumer, and controller layers using **JUnit 5**, **Mockito**, and **Spring MockMvc**.
+Once the service is running, explore and test the endpoints via Swagger UI:
 
-### Run Tests
+* **Swagger UI**: [http://localhost:8084/swagger-ui.html](http://localhost:8084/swagger-ui.html)
+* **OpenAPI Specs**: [http://localhost:8084/v3/api-docs](http://localhost:8084/v3/api-docs)
+
+---
+
+## 🧪 API Testing & Prerequisites
+
+### Prerequisites for End-to-End Testing (Postman)
+Because `notification-service` is an asynchronous consumer, ensure the following are running:
+
+| Component | Port | Role in Notification Flow |
+|---|---|---|
+| **RabbitMQ** | `5672` / `15672` | Message broker routing rental events |
+| **`rental-service`** | `8082` | Publishes `rental.created` and `rental.returned` events |
+| **`notification-service`** | `8084` | Consumes events, prints simulated email logs, serves history |
+
+### Verification Steps
+1. Start RabbitMQ and run `rental-service` (`:8082`) and `notification-service` (`:8084`).
+2. Trigger a rental in `rental-service` via `POST http://localhost:8082/api/rentals`.
+3. Check `notification-service` terminal logs for the `[SIMULATED EMAIL DISPATCH]` block.
+4. Verify the stored notification via `GET http://localhost:8084/api/notifications`.
+
+---
+
+## 🛠️ How to Run & Build
 
 ```bash
+# 1. Start RabbitMQ (Docker Desktop must be running)
+docker start rabbitmq
+
+# 2. Run unit and slice tests
 mvn test
+
+# 3. Start the service locally
+mvn spring-boot:run
 ```
-
-### Manual & Integration Testing (Postman)
-
-> **Prerequisite:** Ensure **RabbitMQ**, **`rental-service`** (`:8082`), and **`notification-service`** (`:8084`) are running.
-
-1. Send `POST http://localhost:8082/api/rentals` (or `PUT /api/rentals/{id}/return`) in `rental-service`.
-2. Check `notification-service` console logs for simulated email dispatch output.
-3. Send `GET http://localhost:8084/api/notifications` (with optional pagination `?page=1&size=5`).
-4. Test customer-specific filtering via `GET http://localhost:8084/api/notifications/customer/{customerId}`.
 
 ---
 
 ## 🔮 Future Enhancements & Roadmap
 
-* **Persistent Database Storage (MariaDB / jOOQ):**  
-  Implement a `JooqNotificationRepository` backed by a dedicated `notification_log` table to persist dispatched notifications across service restarts.
-* **Real Email / SMS Gateway Integration:**  
-  Replace simulated console logging with real delivery providers (e.g., Spring Mail / SMTP, SendGrid, or AWS SES).
-* **Dead Letter Queue (DLQ):**  
-  Configure a Dead Letter Exchange and Queue to handle and inspect malformed or unprocessable messages without message loss.
-* **Overdue Rental Cron Job:**  
-  Introduce a scheduled task (`@Scheduled`) to detect overdue rentals and publish reminder notifications automatically.
+* **Persistent Database Storage (MariaDB / jOOQ)**: Implement a `JooqNotificationRepository` backed by a dedicated schema/table to persist dispatched notifications across restarts.
+* **Real Email / SMS Gateway Integration**: Replace console logging with actual delivery integrations (e.g., Spring Mail / SMTP, SendGrid, AWS SES).
+* **Dead Letter Queue (DLQ)**: Configure a Dead Letter Exchange and Queue to inspect and retry malformed or unprocessable messages.
+* **Overdue Rental Cron Job**: Introduce a scheduled task (`@Scheduled`) to detect overdue rentals and send automated reminders.
 ```
-
