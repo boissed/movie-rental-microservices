@@ -126,7 +126,10 @@ class RentalControllerTest {
         RentalReturnEventDto returnEvent = RentalReturnEventDto.builder()
                 .rentalId(rentalId)
                 .customerId(1L)
+                .customerEmail("MARY.SMITH@sakilacustomer.org")
                 .inventoryId(1L)
+                .filmId(10L)
+                .filmTitle("ACADEMY DINOSAUR")
                 .returnDate(returnDate)
                 .build();
 
@@ -138,7 +141,10 @@ class RentalControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.rentalId").value(100))
                 .andExpect(jsonPath("$.customerId").value(1))
-                .andExpect(jsonPath("$.inventoryId").value(1));
+                .andExpect(jsonPath("$.inventoryId").value(1))
+                .andExpect(jsonPath("$.filmId").value(10))
+                .andExpect(jsonPath("$.filmTitle").value("ACADEMY DINOSAUR"))
+                .andExpect(jsonPath("$.customerEmail").value("MARY.SMITH@sakilacustomer.org"));
 
         verify(rentalService).processReturn(rentalId);
     }

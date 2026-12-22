@@ -1,6 +1,8 @@
 package com.example.rentalservice.service;
 
+import com.example.rentalservice.client.CustomerClient;
 import com.example.rentalservice.client.FilmClient;
+import com.example.rentalservice.client.dto.CustomerResponse;
 import com.example.rentalservice.client.dto.FilmResponse;
 import com.example.rentalservice.dto.PagedResponse;
 import com.example.rentalservice.dto.RentalDto;
@@ -44,6 +46,9 @@ class RentalServiceTest {
     @Mock
     private FilmClient filmClient;
 
+    @Mock
+    private CustomerClient customerClient;
+
     @InjectMocks
     private RentalService rentalService;
 
@@ -52,7 +57,7 @@ class RentalServiceTest {
     // ==========================================
 
     @Test
-    void createRental_WhenInventoryAvailable_CreatesRentalAndPublishesEvent() {
+    void createRental_WhenInventoryAvailable_CreatesRentalAndPublishesEnrichedEvent() {
         // Arrange
         RentalRequestDto requestDto = new RentalRequestDto(1L, 2L, 3L);
         UInteger inventoryId = UInteger.valueOf(1L);
@@ -81,10 +86,15 @@ class RentalServiceTest {
                 "PG"
         );
 
+        CustomerResponse customerResponse = new CustomerResponse(
+                2L, 1L, "MARY", "SMITH", "MARY.SMITH@sakilacustomer.org", true
+        );
+
         when(rentalRepository.isInventoryAvailable(inventoryId)).thenReturn(true);
         when(rentalRepository.createRental(eq(inventoryId), eq(customerId), eq(staffId), any(LocalDateTime.class)))
                 .thenReturn(repoResponse);
         when(filmClient.getFilmById(10L)).thenReturn(Optional.of(filmResponse));
+        when(customerClient.getCustomerById(2L)).thenReturn(Optional.of(customerResponse));
 
         // Act
         RentalDto result = rentalService.createRental(requestDto);
@@ -103,14 +113,18 @@ class RentalServiceTest {
         verify(rentalRepository).isInventoryAvailable(inventoryId);
         verify(rentalRepository).createRental(eq(inventoryId), eq(customerId), eq(staffId), any(LocalDateTime.class));
         verify(filmClient).getFilmById(10L);
+        verify(customerClient).getCustomerById(2L);
 
-        // Verify event publishing
+        // Verify enriched event publishing
         ArgumentCaptor<RentalEventDto> eventCaptor = ArgumentCaptor.forClass(RentalEventDto.class);
         verify(eventPublisher).publishRentalCreated(eventCaptor.capture());
         RentalEventDto publishedEvent = eventCaptor.getValue();
         assertEquals(100L, publishedEvent.rentalId());
         assertEquals(2L, publishedEvent.customerId());
+        assertEquals("MARY.SMITH@sakilacustomer.org", publishedEvent.customerEmail());
         assertEquals(1L, publishedEvent.inventoryId());
+        assertEquals(10L, publishedEvent.filmId());
+        assertEquals("ACADEMY DINOSAUR", publishedEvent.filmTitle());
         assertEquals(3L, publishedEvent.staffId());
         assertNotNull(publishedEvent.rentalDate());
     }
@@ -134,6 +148,7 @@ class RentalServiceTest {
         verify(rentalRepository, never()).createRental(any(), any(), any(), any());
         verifyNoInteractions(eventPublisher);
         verifyNoInteractions(filmClient);
+        verifyNoInteractions(customerClient);
     }
 
     // ==========================================
@@ -141,7 +156,7 @@ class RentalServiceTest {
     // ==========================================
 
     @Test
-    void processReturn_WithValidActiveRental_UpdatesReturnDateAndPublishesEvent() {
+    void processReturn_WithValidActiveRental_UpdatesReturnDateAndPublishesEnrichedEvent() {
         // Arrange
         Long rentalId = 100L;
         RentalDto existingRental = new RentalDto(
@@ -159,13 +174,25 @@ class RentalServiceTest {
         RentalReturnEventDto updatedEventDto = new RentalReturnEventDto(
                 rentalId,
                 2L,
+                null,
                 1L,
+                null,
+                null,
                 returnDate
+        );
+
+        CustomerResponse customerResponse = new CustomerResponse(
+                2L, 1L, "MARY", "SMITH", "MARY.SMITH@sakilacustomer.org", true
+        );
+        FilmResponse filmResponse = new FilmResponse(
+                10L, "ACADEMY DINOSAUR", null, null, null, null, null
         );
 
         when(rentalRepository.findById(rentalId)).thenReturn(Optional.of(existingRental));
         when(rentalRepository.updateReturnDate(eq(rentalId), any(LocalDateTime.class)))
                 .thenReturn(Optional.of(updatedEventDto));
+        when(customerClient.getCustomerById(2L)).thenReturn(Optional.of(customerResponse));
+        when(filmClient.getFilmById(10L)).thenReturn(Optional.of(filmResponse));
 
         // Act
         RentalReturnEventDto result = rentalService.processReturn(rentalId);
@@ -174,18 +201,27 @@ class RentalServiceTest {
         assertNotNull(result);
         assertEquals(rentalId, result.rentalId());
         assertEquals(2L, result.customerId());
+        assertEquals("MARY.SMITH@sakilacustomer.org", result.customerEmail());
         assertEquals(1L, result.inventoryId());
+        assertEquals(10L, result.filmId());
+        assertEquals("ACADEMY DINOSAUR", result.filmTitle());
         assertEquals(returnDate, result.returnDate());
 
         verify(rentalRepository).findById(rentalId);
         verify(rentalRepository).updateReturnDate(eq(rentalId), any(LocalDateTime.class));
+        verify(customerClient).getCustomerById(2L);
+        verify(filmClient).getFilmById(10L);
 
         ArgumentCaptor<RentalReturnEventDto> eventCaptor = ArgumentCaptor.forClass(RentalReturnEventDto.class);
         verify(eventPublisher).publishRentalReturned(eventCaptor.capture());
-        assertEquals(rentalId, eventCaptor.getValue().rentalId());
-        assertEquals(2L, eventCaptor.getValue().customerId());
-        assertEquals(1L, eventCaptor.getValue().inventoryId());
-        assertEquals(returnDate, eventCaptor.getValue().returnDate());
+        RentalReturnEventDto publishedEvent = eventCaptor.getValue();
+        assertEquals(rentalId, publishedEvent.rentalId());
+        assertEquals(2L, publishedEvent.customerId());
+        assertEquals("MARY.SMITH@sakilacustomer.org", publishedEvent.customerEmail());
+        assertEquals(1L, publishedEvent.inventoryId());
+        assertEquals(10L, publishedEvent.filmId());
+        assertEquals("ACADEMY DINOSAUR", publishedEvent.filmTitle());
+        assertEquals(returnDate, publishedEvent.returnDate());
     }
 
     @Test
@@ -204,7 +240,16 @@ class RentalServiceTest {
                 3L
         );
 
+        CustomerResponse customerResponse = new CustomerResponse(
+                2L, 1L, "MARY", "SMITH", "MARY.SMITH@sakilacustomer.org", true
+        );
+        FilmResponse filmResponse = new FilmResponse(
+                10L, "ACADEMY DINOSAUR", null, null, null, null, null
+        );
+
         when(rentalRepository.findById(rentalId)).thenReturn(Optional.of(existingRental));
+        when(customerClient.getCustomerById(2L)).thenReturn(Optional.of(customerResponse));
+        when(filmClient.getFilmById(10L)).thenReturn(Optional.of(filmResponse));
 
         // Act
         RentalReturnEventDto result = rentalService.processReturn(rentalId);
@@ -213,7 +258,10 @@ class RentalServiceTest {
         assertNotNull(result);
         assertEquals(rentalId, result.rentalId());
         assertEquals(2L, result.customerId());
+        assertEquals("MARY.SMITH@sakilacustomer.org", result.customerEmail());
         assertEquals(1L, result.inventoryId());
+        assertEquals(10L, result.filmId());
+        assertEquals("ACADEMY DINOSAUR", result.filmTitle());
         assertEquals(pastReturnDate, result.returnDate());
 
         verify(rentalRepository).findById(rentalId);
@@ -257,6 +305,8 @@ class RentalServiceTest {
         when(rentalRepository.findById(rentalId)).thenReturn(Optional.of(existingRental));
         when(rentalRepository.updateReturnDate(eq(rentalId), any(LocalDateTime.class)))
                 .thenReturn(Optional.empty());
+        when(filmClient.getFilmById(10L)).thenReturn(Optional.empty());
+        when(customerClient.getCustomerById(2L)).thenReturn(Optional.empty());
 
         // Act & Assert
         RentalNotFoundException exception = assertThrows(
