@@ -23,12 +23,18 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
 
     public NotificationDto processRentalCreated(RentalEventDto event) {
-        log.info("Received RentalCreatedEvent: Rental ID={}, Customer ID={}, Inventory ID={}",
-                event.rentalId(), event.customerId(), event.inventoryId());
+        log.info("Received RentalCreatedEvent: Rental ID={}, Customer ID={}, Email={}, Inventory ID={}, Film ID={}, Film Title='{}'",
+                event.rentalId(), event.customerId(), event.customerEmail(), event.inventoryId(), event.filmId(), event.filmTitle());
+
+        String itemDescription = (event.filmTitle() != null && !event.filmTitle().isBlank())
+                ? String.format("'%s' (item #%d)", event.filmTitle(), event.inventoryId())
+                : String.format("item #%d", event.inventoryId());
+
+        String recipient = resolveRecipient(event.customerEmail());
 
         String message = String.format(
-                "Dear Customer %d, your rental #%d for item #%d was successfully registered on %s.",
-                event.customerId(), event.rentalId(), event.inventoryId(), event.rentalDate()
+                "Dear Customer %d, your rental #%d for %s was successfully registered on %s.",
+                event.customerId(), event.rentalId(), itemDescription, event.rentalDate()
         );
 
         NotificationDto notification = NotificationDto.builder()
@@ -36,7 +42,7 @@ public class NotificationService {
                 .customerId(event.customerId())
                 .rentalId(event.rentalId())
                 .eventType("RENTAL_CREATED")
-                .recipient("customer_" + event.customerId() + "@sakilacustomer.org")
+                .recipient(recipient)
                 .subject("Rental Confirmation - Rental #" + event.rentalId())
                 .message(message)
                 .createdAt(LocalDateTime.now())
@@ -47,12 +53,18 @@ public class NotificationService {
     }
 
     public NotificationDto processRentalReturned(RentalReturnEventDto event) {
-        log.info("Received RentalReturnEvent: Rental ID={}, Customer ID={}, Return Date={}",
-                event.rentalId(), event.customerId(), event.returnDate());
+        log.info("Received RentalReturnEvent: Rental ID={}, Customer ID={}, Email={}, Inventory ID={}, Film ID={}, Film Title='{}', Return Date={}",
+                event.rentalId(), event.customerId(), event.customerEmail(), event.inventoryId(), event.filmId(), event.filmTitle(), event.returnDate());
+
+        String itemDescription = (event.filmTitle() != null && !event.filmTitle().isBlank())
+                ? String.format("'%s' (item #%d)", event.filmTitle(), event.inventoryId())
+                : String.format("item #%d", event.inventoryId());
+
+        String recipient = resolveRecipient(event.customerEmail());
 
         String message = String.format(
-                "Dear Customer %d, item #%d for rental #%d has been returned successfully on %s. Thank you!",
-                event.customerId(), event.inventoryId(), event.rentalId(), event.returnDate()
+                "Dear Customer %d, %s for rental #%d has been returned successfully on %s. Thank you!",
+                event.customerId(), itemDescription, event.rentalId(), event.returnDate()
         );
 
         NotificationDto notification = NotificationDto.builder()
@@ -60,7 +72,7 @@ public class NotificationService {
                 .customerId(event.customerId())
                 .rentalId(event.rentalId())
                 .eventType("RENTAL_RETURNED")
-                .recipient("customer_" + event.customerId() + "@sakilacustomer.org")
+                .recipient(recipient)
                 .subject("Rental Return Confirmation - Rental #" + event.rentalId())
                 .message(message)
                 .createdAt(LocalDateTime.now())
@@ -87,9 +99,13 @@ public class NotificationService {
         return notificationRepository.findByCustomerId(customerId);
     }
 
+    private String resolveRecipient(String customerEmail) {
+        return (customerEmail != null && !customerEmail.isBlank()) ? customerEmail : null;
+    }
+
     private void sendSimulatedEmail(NotificationDto notification) {
         log.info("========== [SIMULATED EMAIL DISPATCH] ==========");
-        log.info("To: {}", notification.recipient());
+        log.info("To: {}", notification.recipient() != null ? notification.recipient() : "[NO RECIPIENT EMAIL]");
         log.info("Subject: {}", notification.subject());
         log.info("Body: {}", notification.message());
         log.info("================================================");
