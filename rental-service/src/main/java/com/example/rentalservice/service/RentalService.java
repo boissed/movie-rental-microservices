@@ -8,7 +8,6 @@ import com.example.rentalservice.dto.PagedResponse;
 import com.example.rentalservice.dto.RentalDto;
 import com.example.rentalservice.dto.RentalRequestDto;
 import com.example.rentalservice.event.RentalEventDto;
-import com.example.rentalservice.event.RentalEventPublisher;
 import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.exception.InventoryNotAvailableException;
 import com.example.rentalservice.exception.RentalNotFoundException;
@@ -16,6 +15,7 @@ import com.example.rentalservice.repository.RentalRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jooq.types.UInteger;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +30,7 @@ import java.util.List;
 public class RentalService {
 
     private final RentalRepository rentalRepository;
-    private final RentalEventPublisher eventPublisher;
+    private final ApplicationEventPublisher eventPublisher;
     private final FilmClient filmClient;
     private final CustomerClient customerClient;
 
@@ -60,7 +60,7 @@ public class RentalService {
                 .map(CustomerResponse::email)
                 .orElse(null);
 
-        // 5. Publish enriched rental created event
+        // 5. Publish domain event (handled after database commit via @TransactionalEventListener)
         RentalEventDto event = RentalEventDto.builder()
                 .rentalId(responseDto.rentalId())
                 .customerId(requestDto.customerId())
@@ -71,7 +71,7 @@ public class RentalService {
                 .staffId(requestDto.staffId())
                 .rentalDate(rentalDate)
                 .build();
-        eventPublisher.publishRentalCreated(event);
+        eventPublisher.publishEvent(event);
 
         return responseDto;
     }
@@ -124,8 +124,8 @@ public class RentalService {
                 .returnDate(returnEvent.returnDate())
                 .build();
 
-        // 6. Publish return event
-        eventPublisher.publishRentalReturned(enrichedReturnEvent);
+        // 6. Publish domain event (handled after database commit via @TransactionalEventListener)
+        eventPublisher.publishEvent(enrichedReturnEvent);
         return enrichedReturnEvent;
     }
 

@@ -1,6 +1,6 @@
 # Rental Service
 
-A Spring Boot microservice responsible for handling rental transactions, processing film returns, managing customer rental history, enriching rental records with film and customer metadata, and publishing self-contained domain events ("fat events") to RabbitMQ using **JOOQ**, **Liquibase**, and **Spring RestClient** over an isolated **rental_db** MariaDB database.
+A Spring Boot microservice responsible for handling rental transactions, processing film returns, managing customer rental history, enriching rental records with film and customer metadata, and publishing self-contained domain events ("fat events") to RabbitMQ using **JOOQ**, **Liquibase**, **Spring RestClient**, and transactional event listeners over an isolated **rental_db** MariaDB database.
 
 ---
 
@@ -9,6 +9,7 @@ A Spring Boot microservice responsible for handling rental transactions, process
 * **Database-per-Service Isolation**: Completely decoupled from other services with its own dedicated database (`rental_db`).
 * **Automated Database Migrations**: Uses **Liquibase** for version-controlled schema evolution and seed data (`inventory`, `rental`).
 * **Inter-Service Data Enrichment**: Integrates with `film-service` (`FilmClient`) and `customer-service` (`CustomerClient`) via synchronous **Spring `RestClient`** to enrich rental payloads and events.
+* **Transactional Event Decoupling (`AFTER_COMMIT`)**: Publishes internal domain events via Spring's `ApplicationEventPublisher`. The `@TransactionalEventListener(phase = AFTER_COMMIT)` in `RentalEventPublisher` ensures messages are sent to RabbitMQ **only after** the MariaDB database transaction commits successfully, protecting the database from broker outages and eliminating dual-write inconsistencies.
 * **Enriched Domain Events ("Fat Events")**: Publishes self-contained `rental.created` and `rental.returned` events to RabbitMQ with complete customer and film context (`customerEmail`, `filmId`, `filmTitle`), eliminating downstream lookup overhead for consumers like `notification-service`.
 * **Inventory Availability Enforcement**: Prevents double-rentals by checking active rental return status before confirming new transactions.
 * **Customer Rental History with 1-Based Pagination**: Fetch customer rental history with customizable page number, page size, and dynamic sorting.
@@ -64,7 +65,7 @@ app.pagination.default-sort-direction=ASC
 
 ---
 
-## ️ Inter-Service Architecture (`RestClient`)
+## ️ Inter-Service Architecture (`RestClient` & Event Flow)
 
 To maintain clean database boundaries, `rental_db` stores `inventory` (with `film_id`) and `rental` records, but does not duplicate customer profiles or film metadata. Downstream metadata is fetched on demand via synchronous HTTP communication:
 
@@ -79,10 +80,17 @@ Client (Postman / customer-service / UI)
                  │
                  ├──────────────────────────────┐
                  ▼                              ▼
-      [ HTTP Response to Caller ]     [ RabbitMQ Topic Exchange ]
-     Returns enriched RentalDto        Publishes Enriched "Fat Event"
-     { rentalId, filmTitle, ... }      (rental.created / rental.returned)
-                                       { customerEmail, filmTitle, ... }
+      [ HTTP Response to Caller ]    [ MariaDB Transaction COMMITS ]
+     Returns enriched RentalDto                 │
+     { rentalId, filmTitle, ... }               ▼
+                                     [ @TransactionalEventListener ]
+                                          (phase = AFTER_COMMIT)
+                                                │
+                                                ▼
+                                    [ RabbitMQ Topic Exchange ]
+                                    Publishes Enriched "Fat Event"
+                                    (rental.created / rental.returned)
+                                    { customerEmail, filmTitle, ... }
                                                 │
                                                 ▼
                                     [ notification-service ] (Port 8084)
@@ -112,14 +120,14 @@ Client (Postman / customer-service / UI)
 
 ---
 
-### Exception & Error Propagation Flow
+### Exception & Transactional Event Propagation Flow
 
 ```
 [ Client / Postman ]
          │  1. POST /api/rentals OR PUT /api/rentals/{id}/return
          ▼
 [ RentalController ]
-         │  2. Calls RentalService.createRental / processReturn
+         │  2. Calls RentalService.createRental / processReturn (@Transactional)
          ▼
 [ RentalService ]
          │  3. Persists transaction to rental_db
@@ -131,11 +139,16 @@ Client (Postman / customer-service / UI)
          │     ├─ 404 NOT FOUND ────▶ Logs info & returns Optional.empty() ──▶ Sets null in Fat Event
          │     └─ 4xx/5xx/Timeout ──▶ Logs error & returns Optional.empty() ──▶ Resilient fallback
          ▼
-[ RentalEventPublisher ]
-         │  6. Publishes enriched RentalEventDto / RentalReturnEventDto to RabbitMQ
+[ RentalService ]
+         │  6. Calls eventPublisher.publishEvent(event) (Spring Internal Event Bus)
+         │  7. Database transaction COMMITS successfully ✅
+         ▼
+[ RentalEventPublisher (@TransactionalEventListener) ]
+         │  8. AFTER_COMMIT triggers: Sends event to RabbitMQ (rental-events exchange)
+         │     └─ If broker is offline: Logs error without rolling back already committed DB data!
          ▼
 [ Client / Postman ]
-            7. Receives: 201 CREATED / 200 OK (Transaction confirmed)
+            9. Receives: 201 CREATED / 200 OK (Transaction confirmed)
 ```
 
 ---
@@ -195,7 +208,7 @@ docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
 ##  API Endpoints
 
 ### 1. Create a New Rental
-Creates a new rental record for available inventory, enriches it with film metadata from `film-service`, resolves `customerEmail` from `customer-service`, and publishes an enriched `rental.created` event to RabbitMQ.
+Creates a new rental record for available inventory, enriches it with film metadata from `film-service`, resolves `customerEmail` from `customer-service`, commits the database transaction, and triggers the `rental.created` event to RabbitMQ.
 
 * **URL**: `POST /api/rentals`
 * **Headers**: `Content-Type: application/json`
@@ -226,7 +239,7 @@ curl -X POST http://localhost:8082/api/rentals \
 ---
 
 ### 2. Process a Rental Return
-Marks an active rental as returned by setting the return date, resolves film and customer details, and publishes an enriched `rental.returned` event to RabbitMQ.
+Marks an active rental as returned by setting the return date, resolves film and customer details, commits the database update, and triggers the `rental.returned` event to RabbitMQ.
 
 * **URL**: `PUT /api/rentals/{id}/return`
 * **Example Request**:
@@ -302,7 +315,7 @@ curl "http://localhost:8082/api/rentals/customer/1?page=1&size=2&sort=rentalDate
 Events are published to the `TopicExchange` **`rental-events`**.
 
 ### 1. `rental.created`
-> Published immediately after a new rental transaction is created.
+> Published immediately after a new rental transaction successfully commits in `rental_db`.
 
 * **Exchange**: `rental-events`
 * **Routing Key**: `rental.created`
@@ -321,7 +334,7 @@ Events are published to the `TopicExchange` **`rental-events`**.
 ```
 
 ### 2. `rental.returned`
-> Published immediately after a rented film is marked as returned.
+> Published immediately after a rented film return update successfully commits in `rental_db`.
 
 * **Exchange**: `rental-events`
 * **Routing Key**: `rental.returned`
