@@ -8,7 +8,6 @@ import com.example.rentalservice.dto.PagedResponse;
 import com.example.rentalservice.dto.RentalDto;
 import com.example.rentalservice.dto.RentalRequestDto;
 import com.example.rentalservice.event.RentalEventDto;
-import com.example.rentalservice.event.RentalEventPublisher;
 import com.example.rentalservice.event.RentalReturnEventDto;
 import com.example.rentalservice.exception.InventoryNotAvailableException;
 import com.example.rentalservice.exception.RentalNotFoundException;
@@ -20,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -41,7 +41,7 @@ class RentalServiceTest {
     private RentalRepository rentalRepository;
 
     @Mock
-    private RentalEventPublisher eventPublisher;
+    private ApplicationEventPublisher eventPublisher;
 
     @Mock
     private FilmClient filmClient;
@@ -115,9 +115,9 @@ class RentalServiceTest {
         verify(filmClient).getFilmById(10L);
         verify(customerClient).getCustomerById(2L);
 
-        // Verify enriched event publishing
+        // Verify enriched event publishing via ApplicationEventPublisher
         ArgumentCaptor<RentalEventDto> eventCaptor = ArgumentCaptor.forClass(RentalEventDto.class);
-        verify(eventPublisher).publishRentalCreated(eventCaptor.capture());
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
         RentalEventDto publishedEvent = eventCaptor.getValue();
         assertEquals(100L, publishedEvent.rentalId());
         assertEquals(2L, publishedEvent.customerId());
@@ -213,7 +213,7 @@ class RentalServiceTest {
         verify(filmClient).getFilmById(10L);
 
         ArgumentCaptor<RentalReturnEventDto> eventCaptor = ArgumentCaptor.forClass(RentalReturnEventDto.class);
-        verify(eventPublisher).publishRentalReturned(eventCaptor.capture());
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
         RentalReturnEventDto publishedEvent = eventCaptor.getValue();
         assertEquals(rentalId, publishedEvent.rentalId());
         assertEquals(2L, publishedEvent.customerId());
