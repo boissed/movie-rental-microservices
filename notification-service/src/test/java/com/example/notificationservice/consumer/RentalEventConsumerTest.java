@@ -28,7 +28,10 @@ class RentalEventConsumerTest {
         RentalEventDto event = RentalEventDto.builder()
                 .rentalId(100L)
                 .customerId(1L)
+                .customerEmail("customer@example.com")
                 .inventoryId(200L)
+                .filmId(10L)
+                .filmTitle("ACADEMY DINOSAUR")
                 .staffId(1L)
                 .rentalDate(LocalDateTime.now())
                 .build();
@@ -46,7 +49,10 @@ class RentalEventConsumerTest {
         RentalReturnEventDto event = RentalReturnEventDto.builder()
                 .rentalId(100L)
                 .customerId(1L)
+                .customerEmail("customer@example.com")
                 .inventoryId(200L)
+                .filmId(10L)
+                .filmTitle("ACADEMY DINOSAUR")
                 .returnDate(LocalDateTime.now())
                 .build();
 

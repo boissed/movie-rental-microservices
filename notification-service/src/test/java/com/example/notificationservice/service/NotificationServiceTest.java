@@ -37,13 +37,16 @@ class NotificationServiceTest {
     // ==========================================
 
     @Test
-    void processRentalCreated_WithValidEvent_SavesAndReturnsNotification() {
+    void processRentalCreated_WithValidEventAndEmail_SavesAndReturnsNotification() {
         // Arrange
         LocalDateTime rentalDate = LocalDateTime.of(2026, 1, 15, 10, 0);
         RentalEventDto event = RentalEventDto.builder()
                 .rentalId(100L)
                 .customerId(1L)
+                .customerEmail("boissed@email.com")
                 .inventoryId(200L)
+                .filmId(10L)
+                .filmTitle("ACADEMY DINOSAUR")
                 .staffId(1L)
                 .rentalDate(rentalDate)
                 .build();
@@ -60,14 +63,42 @@ class NotificationServiceTest {
         assertEquals(1L, result.customerId());
         assertEquals(100L, result.rentalId());
         assertEquals("RENTAL_CREATED", result.eventType());
-        assertEquals("customer_1@sakilacustomer.org", result.recipient());
+        assertEquals("boissed@email.com", result.recipient());
         assertEquals("Rental Confirmation - Rental #100", result.subject());
-        assertTrue(result.message().contains("rental #100 for item #200 was successfully registered"));
+        assertTrue(result.message().contains("rental #100 for 'ACADEMY DINOSAUR' (item #200) was successfully registered"));
         assertNotNull(result.createdAt());
 
         ArgumentCaptor<NotificationDto> captor = ArgumentCaptor.forClass(NotificationDto.class);
         verify(notificationRepository).save(captor.capture());
         assertEquals("RENTAL_CREATED", captor.getValue().eventType());
+        assertEquals("boissed@email.com", captor.getValue().recipient());
+    }
+
+    @Test
+    void processRentalCreated_WithoutEmailAndFilmTitle_SetsNullRecipientAndFallbackMessage() {
+        // Arrange
+        LocalDateTime rentalDate = LocalDateTime.of(2026, 1, 15, 10, 0);
+        RentalEventDto event = RentalEventDto.builder()
+                .rentalId(100L)
+                .customerId(1L)
+                .customerEmail(null)
+                .inventoryId(200L)
+                .filmId(null)
+                .filmTitle(null)
+                .staffId(1L)
+                .rentalDate(rentalDate)
+                .build();
+
+        when(notificationRepository.save(any(NotificationDto.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        NotificationDto result = notificationService.processRentalCreated(event);
+
+        // Assert
+        assertNotNull(result);
+        assertNull(result.recipient());
+        assertTrue(result.message().contains("rental #100 for item #200 was successfully registered"));
     }
 
     // ==========================================
@@ -75,13 +106,16 @@ class NotificationServiceTest {
     // ==========================================
 
     @Test
-    void processRentalReturned_WithValidEvent_SavesAndReturnsNotification() {
+    void processRentalReturned_WithValidEventAndEmail_SavesAndReturnsNotification() {
         // Arrange
         LocalDateTime returnDate = LocalDateTime.of(2026, 1, 20, 14, 30);
         RentalReturnEventDto event = RentalReturnEventDto.builder()
                 .rentalId(100L)
                 .customerId(1L)
+                .customerEmail("boissed@email.com")
                 .inventoryId(200L)
+                .filmId(10L)
+                .filmTitle("ACADEMY DINOSAUR")
                 .returnDate(returnDate)
                 .build();
 
@@ -97,14 +131,41 @@ class NotificationServiceTest {
         assertEquals(1L, result.customerId());
         assertEquals(100L, result.rentalId());
         assertEquals("RENTAL_RETURNED", result.eventType());
-        assertEquals("customer_1@sakilacustomer.org", result.recipient());
+        assertEquals("boissed@email.com", result.recipient());
         assertEquals("Rental Return Confirmation - Rental #100", result.subject());
-        assertTrue(result.message().contains("item #200 for rental #100 has been returned successfully"));
+        assertTrue(result.message().contains("'ACADEMY DINOSAUR' (item #200) for rental #100 has been returned successfully"));
         assertNotNull(result.createdAt());
 
         ArgumentCaptor<NotificationDto> captor = ArgumentCaptor.forClass(NotificationDto.class);
         verify(notificationRepository).save(captor.capture());
         assertEquals("RENTAL_RETURNED", captor.getValue().eventType());
+        assertEquals("boissed@email.com", captor.getValue().recipient());
+    }
+
+    @Test
+    void processRentalReturned_WithoutEmailAndFilmTitle_SetsNullRecipientAndFallbackMessage() {
+        // Arrange
+        LocalDateTime returnDate = LocalDateTime.of(2026, 1, 20, 14, 30);
+        RentalReturnEventDto event = RentalReturnEventDto.builder()
+                .rentalId(100L)
+                .customerId(1L)
+                .customerEmail(null)
+                .inventoryId(200L)
+                .filmId(null)
+                .filmTitle(null)
+                .returnDate(returnDate)
+                .build();
+
+        when(notificationRepository.save(any(NotificationDto.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        NotificationDto result = notificationService.processRentalReturned(event);
+
+        // Assert
+        assertNotNull(result);
+        assertNull(result.recipient());
+        assertTrue(result.message().contains("item #200 for rental #100 has been returned successfully"));
     }
 
     // ==========================================
