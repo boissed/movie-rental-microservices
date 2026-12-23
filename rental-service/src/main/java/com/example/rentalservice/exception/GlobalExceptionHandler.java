@@ -1,5 +1,6 @@
 package com.example.rentalservice.exception;
 
+import org.springframework.amqp.AmqpException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -24,6 +25,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InventoryNotAvailableException.class)
     public ResponseEntity<Map<String, Object>> handleInventoryNotAvailableException(InventoryNotAvailableException ex) {
         return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(AmqpException.class)
+    public ResponseEntity<Map<String, Object>> handleAmqpException(AmqpException ex) {
+        return buildErrorResponse(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Message publishing service is currently unavailable. Please try again later. Exception caught: " + ex.getMessage()
+        );
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
