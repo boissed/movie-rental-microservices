@@ -43,7 +43,7 @@ class NotificationServiceTest {
         RentalEventDto event = RentalEventDto.builder()
                 .rentalId(100L)
                 .customerId(1L)
-                .customerEmail("boissed@email.com")
+                .customerEmail("customer1@example.com")
                 .inventoryId(200L)
                 .filmId(10L)
                 .filmTitle("ACADEMY DINOSAUR")
@@ -62,8 +62,11 @@ class NotificationServiceTest {
         assertNotNull(result.id());
         assertEquals(1L, result.customerId());
         assertEquals(100L, result.rentalId());
+        assertEquals(200L, result.inventoryId());
+        assertEquals(10L, result.filmId());
+        assertEquals("ACADEMY DINOSAUR", result.filmTitle());
         assertEquals("RENTAL_CREATED", result.eventType());
-        assertEquals("boissed@email.com", result.recipient());
+        assertEquals("customer1@example.com", result.recipient());
         assertEquals("Rental Confirmation - Rental #100", result.subject());
         assertTrue(result.message().contains("rental #100 for 'ACADEMY DINOSAUR' (item #200) was successfully registered"));
         assertNotNull(result.createdAt());
@@ -71,7 +74,8 @@ class NotificationServiceTest {
         ArgumentCaptor<NotificationDto> captor = ArgumentCaptor.forClass(NotificationDto.class);
         verify(notificationRepository).save(captor.capture());
         assertEquals("RENTAL_CREATED", captor.getValue().eventType());
-        assertEquals("boissed@email.com", captor.getValue().recipient());
+        assertEquals("customer1@example.com", captor.getValue().recipient());
+        assertEquals("ACADEMY DINOSAUR", captor.getValue().filmTitle());
     }
 
     @Test
@@ -98,6 +102,8 @@ class NotificationServiceTest {
         // Assert
         assertNotNull(result);
         assertNull(result.recipient());
+        assertNull(result.filmId());
+        assertNull(result.filmTitle());
         assertTrue(result.message().contains("rental #100 for item #200 was successfully registered"));
     }
 
@@ -112,7 +118,7 @@ class NotificationServiceTest {
         RentalReturnEventDto event = RentalReturnEventDto.builder()
                 .rentalId(100L)
                 .customerId(1L)
-                .customerEmail("boissed@email.com")
+                .customerEmail("customer1@example.com")
                 .inventoryId(200L)
                 .filmId(10L)
                 .filmTitle("ACADEMY DINOSAUR")
@@ -130,8 +136,11 @@ class NotificationServiceTest {
         assertNotNull(result.id());
         assertEquals(1L, result.customerId());
         assertEquals(100L, result.rentalId());
+        assertEquals(200L, result.inventoryId());
+        assertEquals(10L, result.filmId());
+        assertEquals("ACADEMY DINOSAUR", result.filmTitle());
         assertEquals("RENTAL_RETURNED", result.eventType());
-        assertEquals("boissed@email.com", result.recipient());
+        assertEquals("customer1@example.com", result.recipient());
         assertEquals("Rental Return Confirmation - Rental #100", result.subject());
         assertTrue(result.message().contains("'ACADEMY DINOSAUR' (item #200) for rental #100 has been returned successfully"));
         assertNotNull(result.createdAt());
@@ -139,7 +148,8 @@ class NotificationServiceTest {
         ArgumentCaptor<NotificationDto> captor = ArgumentCaptor.forClass(NotificationDto.class);
         verify(notificationRepository).save(captor.capture());
         assertEquals("RENTAL_RETURNED", captor.getValue().eventType());
-        assertEquals("boissed@email.com", captor.getValue().recipient());
+        assertEquals("customer1@example.com", captor.getValue().recipient());
+        assertEquals("ACADEMY DINOSAUR", captor.getValue().filmTitle());
     }
 
     @Test
@@ -165,6 +175,8 @@ class NotificationServiceTest {
         // Assert
         assertNotNull(result);
         assertNull(result.recipient());
+        assertNull(result.filmId());
+        assertNull(result.filmTitle());
         assertTrue(result.message().contains("item #200 for rental #100 has been returned successfully"));
     }
 
@@ -177,8 +189,8 @@ class NotificationServiceTest {
         // Arrange
         Pageable pageable = PageRequest.of(0, 10);
         List<NotificationDto> notifications = List.of(
-                NotificationDto.builder().id("1").customerId(1L).rentalId(100L).eventType("RENTAL_CREATED").build(),
-                NotificationDto.builder().id("2").customerId(2L).rentalId(101L).eventType("RENTAL_RETURNED").build()
+                NotificationDto.builder().id("1").customerId(1L).rentalId(100L).inventoryId(200L).filmId(10L).filmTitle("ACADEMY DINOSAUR").eventType("RENTAL_CREATED").build(),
+                NotificationDto.builder().id("2").customerId(2L).rentalId(101L).inventoryId(201L).filmId(20L).filmTitle("ACE GOLDFINGER").eventType("RENTAL_RETURNED").build()
         );
         Page<NotificationDto> page = new PageImpl<>(notifications, pageable, 25);
 
@@ -207,7 +219,7 @@ class NotificationServiceTest {
         // Arrange
         Long customerId = 1L;
         List<NotificationDto> notifications = List.of(
-                NotificationDto.builder().id("1").customerId(customerId).rentalId(100L).eventType("RENTAL_CREATED").build()
+                NotificationDto.builder().id("1").customerId(customerId).rentalId(100L).inventoryId(200L).filmId(10L).filmTitle("ACADEMY DINOSAUR").eventType("RENTAL_CREATED").build()
         );
 
         when(notificationRepository.findByCustomerId(customerId)).thenReturn(notifications);

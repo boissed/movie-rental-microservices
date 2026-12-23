@@ -46,8 +46,11 @@ class NotificationControllerTest {
                         .id("uuid-1")
                         .customerId(1L)
                         .rentalId(101L)
+                        .inventoryId(201L)
+                        .filmId(10L)
+                        .filmTitle("ACADEMY DINOSAUR")
                         .eventType("RENTAL_CREATED")
-                        .recipient("customer_1@sakilacustomer.org")
+                        .recipient("customer1@example.com")
                         .subject("Rental Confirmation")
                         .message("Your rental was created")
                         .createdAt(LocalDateTime.now())
@@ -56,8 +59,11 @@ class NotificationControllerTest {
                         .id("uuid-2")
                         .customerId(2L)
                         .rentalId(102L)
+                        .inventoryId(202L)
+                        .filmId(20L)
+                        .filmTitle("ACE GOLDFINGER")
                         .eventType("RENTAL_RETURNED")
-                        .recipient("customer_2@sakilacustomer.org")
+                        .recipient("customer2@example.com")
                         .subject("Return Confirmation")
                         .message("Your rental was returned")
                         .createdAt(LocalDateTime.now())
@@ -77,8 +83,10 @@ class NotificationControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.data", hasSize(2)))
                 .andExpect(jsonPath("$.data[0].id").value("uuid-1"))
+                .andExpect(jsonPath("$.data[0].filmTitle").value("ACADEMY DINOSAUR"))
                 .andExpect(jsonPath("$.data[0].eventType").value("RENTAL_CREATED"))
                 .andExpect(jsonPath("$.data[1].id").value("uuid-2"))
+                .andExpect(jsonPath("$.data[1].filmTitle").value("ACE GOLDFINGER"))
                 .andExpect(jsonPath("$.data[1].eventType").value("RENTAL_RETURNED"))
                 .andExpect(jsonPath("$.pagination.page").value(1))
                 .andExpect(jsonPath("$.pagination.size").value(20))
@@ -101,8 +109,11 @@ class NotificationControllerTest {
                         .id("uuid-1")
                         .customerId(customerId)
                         .rentalId(101L)
+                        .inventoryId(201L)
+                        .filmId(10L)
+                        .filmTitle("ACADEMY DINOSAUR")
                         .eventType("RENTAL_CREATED")
-                        .recipient("customer_1@sakilacustomer.org")
+                        .recipient("customer1@example.com")
                         .subject("Rental Confirmation")
                         .message("Your rental was created")
                         .createdAt(LocalDateTime.now())
@@ -117,7 +128,8 @@ class NotificationControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value("uuid-1"))
-                .andExpect(jsonPath("$[0].customerId").value(1));
+                .andExpect(jsonPath("$[0].customerId").value(1))
+                .andExpect(jsonPath("$[0].filmTitle").value("ACADEMY DINOSAUR"));
 
         verify(notificationService).getNotificationsByCustomerId(customerId);
     }
@@ -134,8 +146,11 @@ class NotificationControllerTest {
                 .id(notificationId)
                 .customerId(1L)
                 .rentalId(101L)
+                .inventoryId(201L)
+                .filmId(10L)
+                .filmTitle("ACADEMY DINOSAUR")
                 .eventType("RENTAL_CREATED")
-                .recipient("customer_1@sakilacustomer.org")
+                .recipient("customer1@example.com")
                 .subject("Rental Confirmation")
                 .message("Your rental was created")
                 .createdAt(LocalDateTime.now())
@@ -148,7 +163,9 @@ class NotificationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.id").value(notificationId))
-                .andExpect(jsonPath("$.rentalId").value(101L));
+                .andExpect(jsonPath("$.rentalId").value(101L))
+                .andExpect(jsonPath("$.filmTitle").value("ACADEMY DINOSAUR"))
+                .andExpect(jsonPath("$.recipient").value("customer1@example.com"));
 
         verify(notificationRepository).findById(notificationId);
     }
