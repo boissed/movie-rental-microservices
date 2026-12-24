@@ -165,6 +165,11 @@ Instructs the client to discard the session token.
 
 ## 🛡️ Security Filter Behavior & Whitelisting
 
+### Lightweight GlobalFilter vs Spring SecurityContext
+* This service uses a lightweight **`GlobalFilter` (`JwtAuthenticationFilter`)** with JJWT rather than `spring-boot-starter-security`.
+* No in-memory `SecurityContext` or `UsernamePasswordAuthenticationToken` is created on the Gateway.
+* Every request is verified statelessly at the edge; valid claims are immediately serialized and forwarded downstream via `X-User-Subject` and `X-User-Roles` headers.
+
 ### Whitelisted (Public) Endpoints:
 The following paths bypass JWT token inspection:
 * `POST /api/auth/login`
