@@ -8,12 +8,14 @@ import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.util.Collection;
 import java.util.List;
 
 @Slf4j
@@ -60,14 +62,22 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         // 4. Extract claims and propagate user context downstream
         Claims claims = jwtUtil.extractAllClaims(token);
         String username = claims.getSubject();
-        Object roles = claims.get("roles");
+        Object rawRoles = claims.get("roles");
+        String rolesHeader = formatRolesHeader(rawRoles);
 
         ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
-                .header("X-User-Subject", username)
-                .header("X-User-Roles", String.valueOf(roles))
+                .header("X-User-Subject", username != null ? username : "")
+                .header("X-User-Roles", rolesHeader)
                 .build();
 
         return chain.filter(exchange.mutate().request(mutatedRequest).build());
+    }
+
+    private String formatRolesHeader(Object rawRoles) {
+        if (rawRoles instanceof Collection<?> collection) {
+            return String.join(",", collection.stream().map(Object::toString).toList());
+        }
+        return rawRoles != null ? rawRoles.toString() : "";
     }
 
     private boolean isPublicEndpoint(String path) {
@@ -77,7 +87,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     private Mono<Void> onError(ServerWebExchange exchange, HttpStatus httpStatus, String errorMessage) {
         ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(httpStatus);
-        response.getHeaders().add("Content-Type", "application/json");
+        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         byte[] bytes = String.format("{\"error\": \"%s\", \"status\": %d}", errorMessage, httpStatus.value()).getBytes();
         return response.writeWith(Mono.just(response.bufferFactory().wrap(bytes)));
     }
