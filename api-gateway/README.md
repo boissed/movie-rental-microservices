@@ -1,3 +1,4 @@
+
 # API Gateway Service
 
 Part of the **movie-rental-microservices** architecture.  
@@ -220,26 +221,36 @@ When authorization fails or tokens are missing/expired, the Gateway returns a st
 
 To test protected endpoints seamlessly without manual token copying:
 
-1. **In `POST /api/auth/login`**:
-   Go to the **Scripts &rarr; Post-response (Tests)** tab and paste:
-   ```javascript
-   if (pm.response.code === 200) {
-       pm.environment.set("jwt_token", pm.response.json().token);
-       console.log("JWT token saved to environment!");
-   }
-   ```
-2. **In `POST /api/auth/logout`**:
-   Go to the **Scripts &rarr; Post-response (Tests)** tab and paste:
-   ```javascript
-   if (pm.response.code === 200) {
-       pm.environment.unset("jwt_token");
-       console.log("JWT token cleared from environment!");
-   }
-   ```
-3. **In the Postman Collection Authorization Tab**:
-   * Set **Type** to `Bearer Token`.
-   * Set **Token** to `{{jwt_token}}`.
-   * Ensure downstream requests have their Authorization set to `Inherit auth from parent`.
+### 1. In `POST /api/auth/login`:
+Go to the **Scripts &rarr; Post-response (Tests)** tab and paste:
+```javascript
+if (pm.response.code === 200) {
+    pm.environment.set("jwt_token", pm.response.json().token);
+    console.log("JWT token saved to environment!");
+}
+```
+
+### 2. In `POST /api/auth/logout`:
+Go to the **Scripts &rarr; Post-response (Tests)** tab and paste:
+```javascript
+if (pm.response.code === 200) {
+    pm.environment.unset("jwt_token");
+    console.log("JWT token cleared from environment!");
+}
+```
+
+### 3. Collection & Request Authorization Configuration:
+* **At the Postman Collection Level**:
+  * Open the collection **Authorization** tab.
+  * Set **Auth Type** dropdown to `Bearer Token`.
+  * Set **Token** to `{{jwt_token}}`.
+* **At the Request Level (e.g., `GET {{api-gateway-url}}/api/films`)**:
+  * Open the request **Authorization** tab.
+  * Select **Auth Type** dropdown: `Bearer Token` (or `Inherit auth from parent`).
+  * In the right panel, Postman displays:
+    * **Title**: `Bearer Token Inherited`
+    * **Auth Type**: `Bearer Token`
+    * **Token**: `{{jwt_token}}`
 
 ---
 
