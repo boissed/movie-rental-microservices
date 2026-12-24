@@ -13,7 +13,7 @@ spring.application.name=api-gateway
 # -------------------------------------------------------------------
 spring.cloud.gateway.server.webflux.routes[0].id=film-service
 spring.cloud.gateway.server.webflux.routes[0].uri=http://localhost:8081
-spring.cloud.gateway.server.webflux.routes[0].predicates[0]=Path=/api/films/**, /api/genres/**
+spring.cloud.gateway.server.webflux.routes[0].predicates[0]=Path=/api/films/**, /api/actors/**
 
 # -------------------------------------------------------------------
 # 2. Rental Service (Port: 8082)
@@ -41,6 +41,7 @@ spring.cloud.gateway.server.webflux.routes[3].predicates[0]=Path=/api/notificati
 # ===================================================================
 management.endpoints.web.exposure.include=health,info,gateway
 management.endpoint.health.show-details=always
+management.endpoint.gateway.access=unrestricted
 
 # ===================================================================
 # Security & JWT Configuration (Option 1 Bootstrap)
