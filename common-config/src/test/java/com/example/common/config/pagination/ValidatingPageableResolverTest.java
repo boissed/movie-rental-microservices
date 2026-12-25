@@ -14,7 +14,10 @@ import org.springframework.web.context.request.ServletWebRequest;
 
 import java.lang.reflect.Method;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -104,5 +107,34 @@ class ValidatingPageableResolverTest {
         );
 
         assertTrue(exception.getMessage().contains("Size must not exceed"));
+    }
+
+    @Test
+    void resolveArgument_WithNonNumericPage_ThrowsIllegalArgumentException() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setParameter("page", "abc");
+        NativeWebRequest webRequest = new ServletWebRequest(request);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> resolver.resolveArgument(methodParameter, null, webRequest, null)
+        );
+
+        assertTrue(exception.getMessage().contains("Page must be a valid number"));
+    }
+
+    @Test
+    void resolveArgument_WithNonNumericSize_ThrowsIllegalArgumentException() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setParameter("page", "1");
+        request.setParameter("size", "xyz");
+        NativeWebRequest webRequest = new ServletWebRequest(request);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> resolver.resolveArgument(methodParameter, null, webRequest, null)
+        );
+
+        assertTrue(exception.getMessage().contains("Size must be a valid number"));
     }
 }
