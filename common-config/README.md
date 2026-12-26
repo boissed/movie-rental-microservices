@@ -19,7 +19,7 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 
 ## 🌟 Features & Architectural Capabilities
 
-* **Spring Boot 3 Auto-Configuration (SPI)**: Automatically registers shared configuration beans via `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`. Eliminates boilerplate `@ComponentScan` and `@Import` across consuming services.
+* **Zero-Boilerplate Auto-Configuration**: Automatically registers all shared configurations upon dependency import—no manual `@ComponentScan` or `@Import` needed in consuming services.
 * **1-Based Pagination & Fail-Fast Validation**:
   * Enforces natural 1-indexed pagination (`?page=1` instead of `0`) across all paginated REST endpoints.
   * Validates boundary rules (`page >= 1`, `minPageSize <= size <= maxPageSize`, non-numeric handling) with informative `400 Bad Request` messages before controller execution.
@@ -85,29 +85,22 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 ## ⚙️ Core Configuration Modules
 
 ### 1. jOOQ Auto-Configuration (`JooqConfig`)
-The `JooqConfig` class provides a centralized, pre-tuned jOOQ `org.jooq.conf.Settings` bean for relational database microservices. It is protected by `@ConditionalOnClass(Settings.class)` and `@ConditionalOnMissingBean`, ensuring it activates only in services with jOOQ dependencies and permits individual microservice overrides.
-
-* **Record Component Mapping (`withMapRecordComponentParameterNames(true)`)**: Enables automatic, reflection-free mapping of jOOQ query results directly into immutable Java 17 `record` DTO constructors by matching record component parameter names to SQL projection columns.
-* **Schema Rendering Disabling (`withRenderSchema(false)`)**: Strips explicit database schema prefixes (e.g. `film_db.`, `rental_db.`) from generated SQL queries. This allows microservices to run seamlessly against isolated per-service schemas, dockerized containers, or test databases regardless of schema name.
-* **Optimistic Locking Disabled (`withExecuteWithOptimisticLocking(false)`)**: Disables implicit jOOQ version/timestamp locking checks where explicit domain-driven logic is used.
-* **SQL Query Logging (`withExecuteLogging(true)`)**: Enables structured DEBUG/TRACE query logging in development environments to inspect executed SQL and bind values.
+Centralizes standard jOOQ settings (`org.jooq.conf.Settings`) for relational services:
+* **Record Mapping (`withMapRecordComponentParameterNames`)**: Maps SQL columns directly to Java 17 immutable record constructor parameters.
+* **Schema Agnostic (`withRenderSchema(false)`)**: Removes hardcoded schema names from generated SQL so services can run across any database name or test container.
+* **Optimized Execution**: Disables default optimistic locking checks and enables SQL query logging during execution.
 
 ---
 
 ### 2. OpenAPI & Swagger UI Auto-Configuration (`OpenApiConfiguration`)
-The `OpenApiConfiguration` class configures SpringDoc OpenAPI documentation across all microservices using `@ConditionalOnClass(OpenAPI.class)`.
-
-* **Custom Metadata (`customOpenAPI` bean)**: Builds the root `OpenAPI` specification using properties bound from `app.openapi.*` (`title`, `version`, `description`), allowing each microservice to advertise its own custom API metadata without defining boilerplate beans.
-* **Dynamic Pageable Customizer (`customPageableOpenApiCustomizer` bean)**: Intercepts all REST operation endpoints in the generated OpenAPI contract that accept a Spring Data `Pageable` parameter and transforms their schema definitions:
-  * **`page` parameter**: Sets parameter type to integer, sets minimum to `1`, documents 1-based indexing (`Page number (1-based, minimum: 1)`), and provides `example: 1`.
-  * **`size` parameter**: Dynamically sets minimum and maximum boundaries based on `app.pagination.min-page-size` and `app.pagination.max-page-size`, sets the default value to `app.pagination.default-page-size`, and generates descriptive text (`Number of items per page (min: X, max: Y)`).
-  * **`sort` parameter**: Adds format guidance: `Sorting criteria in the format: property(,asc|desc). Example: title,asc`.
+Standardizes API documentation dynamically via SpringDoc OpenAPI:
+* **Service Metadata (`customOpenAPI`)**: Automatically injects service title, version, and description configured in `app.openapi.*`.
+* **1-Based Pagination Customizer (`customPageableOpenApiCustomizer`)**: Dynamically updates OpenAPI docs so that `page`, `size`, and `sort` query parameters display 1-based indexing (`minimum: 1`), configured min/max page limits, and sort syntax guidelines.
 
 ---
 
 ### 3. Pagination Configuration (`PageableConfiguration` & `ValidatingPageableResolver`)
-`PageableConfiguration` implements `WebMvcConfigurer` to register `ValidatingPageableResolver` at the front of Spring MVC's argument resolver chain (`resolvers.add(0, resolver)`).
-
+Registers `ValidatingPageableResolver` as the primary Spring MVC argument resolver:
 * **`setOneIndexedParameters(true)`**: Informs Spring Data that HTTP query parameters are 1-based (`?page=1` maps to internal 0-based page index `0`).
 * **`MethodParameter`**: Spring MVC metadata object representing the controller endpoint argument. Used by `supportsParameter(MethodParameter)` to identify `Pageable` parameters and by `resolveArgument(MethodParameter, ...)` to perform reflection-based argument binding.
 * **Dynamic Parameter Lookup**: Uses `getPageParameterName()` (`"page"`) and `getSizeParameterName()` (`"size"`) to extract query parameters dynamically according to Spring Data conventions.
@@ -324,23 +317,10 @@ app.pagination.default-sort-direction=DESC
 
 ## 🧪 Test Suite & Verification
 
-The test suite covers argument resolution, boundary validation, and fail-fast startup checks:
+The unit test suite validates argument resolution and boot-time configuration integrity:
 
-### 1. `ValidatingPageableResolverTest`
-Unit tests for `ValidatingPageableResolver` using Mockito and Spring's `MockHttpServletRequest`:
-* **`resolveArgument_WithValidParameters_ReturnsPageable`**: Verifies that 1-based `page=1` correctly resolves to an internal 0-based `Pageable` with `pageNumber = 0` and `size = 20`.
-* **`resolveArgument_WithPageBelowOne_ThrowsIllegalArgumentException`**: Verifies that `page=0` throws an `IllegalArgumentException("Page must be at least 1")`.
-* **`resolveArgument_WithSizeBelowMin_ThrowsIllegalArgumentException`**: Verifies that requesting a size less than `minPageSize` (e.g., `size=0`) throws a descriptive validation exception.
-* **`resolveArgument_WithSizeAboveMax_ThrowsIllegalArgumentException`**: Verifies that requesting a size exceeding `maxPageSize` (e.g., `size=101`) throws an exception.
-* **`resolveArgument_WithNonNumericPage_ThrowsIllegalArgumentException`**: Verifies that alphanumeric input (e.g., `page=abc`) is caught and reported as `"Page must be a valid number"`.
-* **`resolveArgument_WithNonNumericSize_ThrowsIllegalArgumentException`**: Verifies that alphanumeric size input (e.g., `size=xyz`) throws `"Size must be a valid number"`.
-
-### 2. `PaginationPropertiesTest`
-Unit tests for fail-fast startup validation in `PaginationProperties`:
-* **`validate_WithDefaultValues_DoesNotThrow`**: Ensures default properties instantiate and validate cleanly.
-* **`validate_WithMinPageSizeLessThanOne_ThrowsIllegalArgumentException`**: Ensures setting `minPageSize = 0` fails startup with an explicit message.
-* **`validate_WithMaxPageSizeLessThanMinPageSize_ThrowsIllegalArgumentException`**: Ensures inverted bounds (`minPageSize > maxPageSize`) abort startup.
-* **`validate_WithDefaultPageSizeOutOfRange_ThrowsIllegalArgumentException`**: Ensures `defaultPageSize` values below `minPageSize` or above `maxPageSize` trigger startup validation failures.
+* **`ValidatingPageableResolverTest`**: Tests 1-based to 0-based page index translation, valid fallback handling, and rejection of invalid inputs (`page < 1`, sizes outside `[min, max]`, and non-numeric query values).
+* **`PaginationPropertiesTest`**: Tests fail-fast startup validation (`@PostConstruct`), verifying that invalid property bounds (`min < 1`, `max < min`, or default size out of bounds) immediately throw an `IllegalArgumentException` and halt boot.
 
 ---
 
@@ -354,5 +334,4 @@ mvn test
 
 # Build and install to local Maven repository
 mvn clean install
-```
 ```
