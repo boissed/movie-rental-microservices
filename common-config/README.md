@@ -25,8 +25,8 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
   * Validates boundary rules (`page >= 1`, `minPageSize <= size <= maxPageSize`, non-numeric handling) with informative `400 Bad Request` messages before controller execution.
   * Maps 1-based HTTP requests transparently to 0-based Spring Data `Pageable` instances for database (`LIMIT / OFFSET`) and in-memory pagination.
 * **Startup Property Validation (`@PostConstruct`)**: Prevents runtime errors by performing fail-fast validation on pagination configuration bounds during Spring Boot application startup.
-* **Standardized OpenAPI / Swagger UI Schemas**: Dynamically injects 1-based pagination parameter descriptions, boundary minimums/maximums, and service metadata into OpenAPI specs.
-* **Conditional jOOQ Configuration**: Preconfigures type-safe Java Record mapping, query logging, and schema-omitted SQL generation while conditionally backing off for non-relational services (`notification-service`).
+* **Standardized OpenAPI / Swagger UI Customizers**: Dynamically injects 1-based pagination parameter descriptions, boundary minimums/maximums, and service metadata into OpenAPI specifications.
+* **Optimized jOOQ Configuration**: Preconfigures type-safe Java Record mapping, query logging, and schema-omitted SQL generation while conditionally backing off for non-relational services (`notification-service`).
 * **Clean Architectural Separation**: Excluded from `api-gateway` to preserve strict separation between the reactive WebFlux gateway stack and downstream Spring MVC / Servlet services.
 
 ---
@@ -79,6 +79,38 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 | **`customer-service`** | `8083` | MariaDB (`customer_db`) + jOOQ | Pagination, OpenAPI, jOOQ Settings | `customerId` (ASC) |
 | **`notification-service`**| `8084` | In-Memory Deque + RabbitMQ | Pagination, OpenAPI (jOOQ backed off) | `createdAt` (DESC) |
 | **`api-gateway`** | `8080` | Reactive / Netty Proxy | *N/A (Excluded - WebFlux stack)* | *N/A* |
+
+---
+
+## ⚙️ Core Configuration Modules
+
+### 1. jOOQ Auto-Configuration (`JooqConfig`)
+The `JooqConfig` class provides a centralized, pre-tuned jOOQ `org.jooq.conf.Settings` bean for relational database microservices. It is protected by `@ConditionalOnClass(Settings.class)` and `@ConditionalOnMissingBean`, ensuring it activates only in services with jOOQ dependencies and permits individual microservice overrides.
+
+* **Record Component Mapping (`withMapRecordComponentParameterNames(true)`)**: Enables automatic, reflection-free mapping of jOOQ query results directly into immutable Java 17 `record` DTO constructors by matching record component parameter names to SQL projection columns.
+* **Schema Rendering Disabling (`withRenderSchema(false)`)**: Strips explicit database schema prefixes (e.g. `film_db.`, `rental_db.`) from generated SQL queries. This allows microservices to run seamlessly against isolated per-service schemas, dockerized containers, or test databases regardless of schema name.
+* **Optimistic Locking Disabled (`withExecuteWithOptimisticLocking(false)`)**: Disables implicit jOOQ version/timestamp locking checks where explicit domain-driven logic is used.
+* **SQL Query Logging (`withExecuteLogging(true)`)**: Enables structured DEBUG/TRACE query logging in development environments to inspect executed SQL and bind values.
+
+---
+
+### 2. OpenAPI & Swagger UI Auto-Configuration (`OpenApiConfiguration`)
+The `OpenApiConfiguration` class configures SpringDoc OpenAPI documentation across all microservices using `@ConditionalOnClass(OpenAPI.class)`.
+
+* **Custom Metadata (`customOpenAPI` bean)**: Builds the root `OpenAPI` specification using properties bound from `app.openapi.*` (`title`, `version`, `description`), allowing each microservice to advertise its own custom API metadata without defining boilerplate beans.
+* **Dynamic Pageable Customizer (`customPageableOpenApiCustomizer` bean)**: Intercepts all REST operation endpoints in the generated OpenAPI contract that accept a Spring Data `Pageable` parameter and transforms their schema definitions:
+  * **`page` parameter**: Sets parameter type to integer, sets minimum to `1`, documents 1-based indexing (`Page number (1-based, minimum: 1)`), and provides `example: 1`.
+  * **`size` parameter**: Dynamically sets minimum and maximum boundaries based on `app.pagination.min-page-size` and `app.pagination.max-page-size`, sets the default value to `app.pagination.default-page-size`, and generates descriptive text (`Number of items per page (min: X, max: Y)`).
+  * **`sort` parameter**: Adds format guidance: `Sorting criteria in the format: property(,asc|desc). Example: title,asc`.
+
+---
+
+### 3. Pagination Configuration (`PageableConfiguration` & `ValidatingPageableResolver`)
+`PageableConfiguration` implements `WebMvcConfigurer` to register `ValidatingPageableResolver` at the front of Spring MVC's argument resolver chain (`resolvers.add(0, resolver)`).
+
+* **`setOneIndexedParameters(true)`**: Informs Spring Data that HTTP query parameters are 1-based (`?page=1` maps to internal 0-based page index `0`).
+* **`MethodParameter`**: Spring MVC metadata object representing the controller endpoint argument. Used by `supportsParameter(MethodParameter)` to identify `Pageable` parameters and by `resolveArgument(MethodParameter, ...)` to perform reflection-based argument binding.
+* **Dynamic Parameter Lookup**: Uses `getPageParameterName()` (`"page"`) and `getSizeParameterName()` (`"size"`) to extract query parameters dynamically according to Spring Data conventions.
 
 ---
 
@@ -171,26 +203,6 @@ HTTP Request: GET /api/rentals/customer/1?page=0
 | **Page size above maximum** | `?size=500` | Throws `IllegalArgumentException("Size must not exceed 100")` | `400 BAD REQUEST` |
 | **Non-numeric size** | `?size=xyz` | Throws `IllegalArgumentException("Size must be a valid number")` | `400 BAD REQUEST` |
 | **Omitted parameters** | *(no params)* | Applies fallback defaults (`page=1`, `defaultPageSize`, default sort) | `200 OK` |
-
----
-
-## 🧩 Core Classes & Architecture Reference
-
-### 1. `setOneIndexedParameters(true)`
-* **Definition**: A configuration switch on Spring Data's `PageableHandlerMethodArgumentResolver`.
-* **What it does**: Tells Spring's parameter resolver that incoming HTTP page parameters are 1-based (where page `1` represents the first page) and should map to `pageNumber = 0` internally.
-* **Where it is used**: Configured in `PageableConfiguration.java` when registering the custom resolver, and initialized in `ValidatingPageableResolverTest.java` during unit testing.
-
-### 2. `MethodParameter`
-* **Definition**: A Spring Framework utility class encapsulating compile-time and runtime **metadata** about a controller method argument (type, annotations, position, generic types).
-* **What it does**: It allows `ValidatingPageableResolver` to inspect a controller method signature via reflection. It does not hold runtime values; it informs the resolver that the target parameter is `Pageable.class` so the resolver knows how to parse and bind the incoming HTTP request query parameters.
-* **Where it is used**:
-  * **Spring MVC**: Automatically generated for each controller endpoint argument.
-  * **Argument Resolvers (`ValidatingPageableResolver`)**: Passed to `supportsParameter(MethodParameter)` and `resolveArgument(MethodParameter, ...)`.
-  * **Unit Tests (`ValidatingPageableResolverTest`)**: Instantiated via reflection (`new MethodParameter(method, 0)`) to unit-test resolvers in isolation without a live web container.
-
-### 3. Dynamic Parameter Resolution (`getPageParameterName()`, `getSizeParameterName()`)
-* Inherited from Spring Data's base class to dynamically look up configured parameter names (`"page"` and `"size"`) rather than hardcoding string literals.
 
 ---
 
@@ -310,35 +322,25 @@ app.pagination.default-sort-direction=DESC
 
 ---
 
-## 📁 Module Directory Structure
+## 🧪 Test Suite & Verification
 
-```
-common-config/
-├── pom.xml
-├── README.md
-└── src/
-    ├── main/
-    │   ├── java/com/example/common/config/
-    │   │   ├── jooq/
-    │   │   │   └── JooqConfig.java                 # Standard jOOQ Settings (Record mapping, SQL logging)
-    │   │   ├── openapi/
-    │   │   │   └── OpenApiConfiguration.java       # Dynamic OpenAPI metadata & pagination schema customizers
-    │   │   ├── pagination/
-    │   │   │   ├── PageableConfiguration.java      # Registers ValidatingPageableResolver into Spring MVC
-    │   │   │   └── ValidatingPageableResolver.java # 1-based page index validation & boundary checks
-    │   │   └── properties/
-    │   │       ├── OpenApiProperties.java          # Configuration properties for app.openapi.*
-    │   │       └── PaginationProperties.java       # Properties for app.pagination.* with @PostConstruct validation
-    │   └── resources/
-    │       └── META-INF/spring/
-    │           └── org.springframework.boot.autoconfigure.AutoConfiguration.imports
-    └── test/
-        └── java/com/example/common/config/
-            ├── pagination/
-            │   └── ValidatingPageableResolverTest.java # Boundary & type conversion resolver tests
-            └── properties/
-                └── PaginationPropertiesTest.java       # @PostConstruct fail-fast validation tests
-```
+The test suite covers argument resolution, boundary validation, and fail-fast startup checks:
+
+### 1. `ValidatingPageableResolverTest`
+Unit tests for `ValidatingPageableResolver` using Mockito and Spring's `MockHttpServletRequest`:
+* **`resolveArgument_WithValidParameters_ReturnsPageable`**: Verifies that 1-based `page=1` correctly resolves to an internal 0-based `Pageable` with `pageNumber = 0` and `size = 20`.
+* **`resolveArgument_WithPageBelowOne_ThrowsIllegalArgumentException`**: Verifies that `page=0` throws an `IllegalArgumentException("Page must be at least 1")`.
+* **`resolveArgument_WithSizeBelowMin_ThrowsIllegalArgumentException`**: Verifies that requesting a size less than `minPageSize` (e.g., `size=0`) throws a descriptive validation exception.
+* **`resolveArgument_WithSizeAboveMax_ThrowsIllegalArgumentException`**: Verifies that requesting a size exceeding `maxPageSize` (e.g., `size=101`) throws an exception.
+* **`resolveArgument_WithNonNumericPage_ThrowsIllegalArgumentException`**: Verifies that alphanumeric input (e.g., `page=abc`) is caught and reported as `"Page must be a valid number"`.
+* **`resolveArgument_WithNonNumericSize_ThrowsIllegalArgumentException`**: Verifies that alphanumeric size input (e.g., `size=xyz`) throws `"Size must be a valid number"`.
+
+### 2. `PaginationPropertiesTest`
+Unit tests for fail-fast startup validation in `PaginationProperties`:
+* **`validate_WithDefaultValues_DoesNotThrow`**: Ensures default properties instantiate and validate cleanly.
+* **`validate_WithMinPageSizeLessThanOne_ThrowsIllegalArgumentException`**: Ensures setting `minPageSize = 0` fails startup with an explicit message.
+* **`validate_WithMaxPageSizeLessThanMinPageSize_ThrowsIllegalArgumentException`**: Ensures inverted bounds (`minPageSize > maxPageSize`) abort startup.
+* **`validate_WithDefaultPageSizeOutOfRange_ThrowsIllegalArgumentException`**: Ensures `defaultPageSize` values below `minPageSize` or above `maxPageSize` trigger startup validation failures.
 
 ---
 
