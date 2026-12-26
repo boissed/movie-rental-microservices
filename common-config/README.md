@@ -88,8 +88,8 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 Centralizes standard jOOQ settings (`org.jooq.conf.Settings`) for relational database microservices (`film-service`, `rental-service`, `customer-service`). 
 
 Inside `common-config`, `JooqConfig` uses Spring condition annotations:
-* `@ConditionalOnClass(Settings.class)`: Automatically activates when jOOQ is present on a service's classpath and safely skips activation for services without jOOQ.
-* `@ConditionalOnMissingBean`: Provides the default bean while allowing any microservice to supply its own custom `Settings` bean if needed.
+* **`@ConditionalOnClass(Settings.class)`**: Automatically activates when `Settings.class` is on the classpath (i.e. when a microservice includes `spring-boot-starter-jooq` in its `pom.xml`), and safely skips activation for non-relational services (like `notification-service`).
+* **`@ConditionalOnMissingBean`**: Provides the default bean while allowing any microservice to supply its own custom `Settings` bean if needed.
 
 **Configured Settings:**
 * **Record Mapping (`withMapRecordComponentParameterNames(true)`)**: 
@@ -116,8 +116,34 @@ Standardizes interactive API documentation dynamically via SpringDoc OpenAPI:
 ### 3. Pagination Configuration
 Registers `ValidatingPageableResolver` as the primary Spring MVC argument resolver via `PageableConfiguration`:
 * **`setOneIndexedParameters(true)`**: Informs Spring Data that HTTP query parameters are 1-based (`?page=1` maps to internal 0-based page index `0`).
-* **`MethodParameter`**: Spring MVC metadata object representing a controller method argument (e.g., `Pageable pageable`). `ValidatingPageableResolver` inspects this metadata to identify `Pageable` parameters and automatically binds the validated query values (`page`, `size`, `sort`) into the controller method.
 * **Dynamic Parameter Lookup**: Uses `getPageParameterName()` (`"page"`) and `getSizeParameterName()` (`"size"`) to extract query parameters dynamically according to Spring Data conventions.
+* **`MethodParameter`**: An object containing runtime metadata about a controller method argument (its type, name, annotations, and position).
+
+#### How Spring Uses `MethodParameter`
+```
+Controller Endpoint:
+@GetMapping("/api/films")
+public ResponseEntity<PagedResponse<FilmDto>> getFilms(Pageable pageable)
+                                                           │
+                                                           ▼
+                                [ Java Reflection Inspection ]
+                     Spring inspects the method signature at runtime:
+                     - Parameter Name: "pageable"
+                     - Parameter Type: org.springframework.data.domain.Pageable.class
+                     - Parameter Position: Index 0
+                                                           │
+                                                           ▼
+                               [ Wraps into MethodParameter ]
+                     Spring packages this metadata into a MethodParameter object
+                                                           │
+                                                           ▼
+                            [ Passed to ValidatingPageableResolver ]
+  1. supportsParameter(methodParameter):
+     Checks: Is parameter type == Pageable.class? (YES ➔ handle this parameter)
+  2. resolveArgument(methodParameter, ...):
+     Reads HTTP query (?page=1&size=20), validates boundaries, builds PageRequest,
+     and passes the final Pageable object into getFilms(pageable)!
+```
 
 ---
 
