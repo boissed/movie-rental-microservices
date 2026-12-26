@@ -19,7 +19,7 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 
 ## 🌟 Features & Architectural Capabilities
 
-* **Zero-Boilerplate Auto-Configuration**: Automatically registers all shared configurations upon dependency import—no manual `@ComponentScan` or `@Import` needed in consuming services.
+* **Plug-and-Play Auto-Configuration**: Adding `common-config` to a service's `pom.xml` automatically activates all shared configurations—no manual `@Import` or `@ComponentScan` annotations needed in consuming services.
 * **1-Based Pagination & Fail-Fast Validation**:
   * Enforces natural 1-indexed pagination (`?page=1` instead of `0`) across all paginated REST endpoints.
   * Validates boundary rules (`page >= 1`, `minPageSize <= size <= maxPageSize`, non-numeric handling) with informative `400 Bad Request` messages before controller execution.
@@ -84,23 +84,23 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 
 ## ⚙️ Core Configuration Modules
 
-### 1. jOOQ Auto-Configuration (`JooqConfig`)
-Centralizes standard jOOQ settings (`org.jooq.conf.Settings`) for relational services:
-* **Record Mapping (`withMapRecordComponentParameterNames`)**: Maps SQL columns directly to Java 17 immutable record constructor parameters.
-* **Schema Agnostic (`withRenderSchema(false)`)**: Removes hardcoded schema names from generated SQL so services can run across any database name or test container.
-* **Optimized Execution**: Disables default optimistic locking checks and enables SQL query logging during execution.
+### 1. jOOQ Configuration (`JooqConfig`)
+Centralizes standard jOOQ settings (`org.jooq.conf.Settings`) for relational database microservices:
+* **Record Mapping (`withMapRecordComponentParameterNames`)**: Maps SQL columns directly into Java 17 immutable record constructor fields by matching parameter names.
+* **Schema Agnostic (`withRenderSchema(false)`)**: Removes hardcoded database schema names from generated SQL so services work across different database names or test containers.
+* **Performance & Logging**: Prints executed SQL queries to the console for easy debugging, and turns off automatic version-locking checks to keep database updates fast and direct.
 
 ---
 
-### 2. OpenAPI & Swagger UI Auto-Configuration (`OpenApiConfiguration`)
-Standardizes API documentation dynamically via SpringDoc OpenAPI:
+### 2. OpenAPI & Swagger UI Configuration (`OpenApiConfiguration`)
+Standardizes interactive API documentation dynamically via SpringDoc OpenAPI:
 * **Service Metadata (`customOpenAPI`)**: Automatically injects service title, version, and description configured in `app.openapi.*`.
 * **1-Based Pagination Customizer (`customPageableOpenApiCustomizer`)**: Dynamically updates OpenAPI docs so that `page`, `size`, and `sort` query parameters display 1-based indexing (`minimum: 1`), configured min/max page limits, and sort syntax guidelines.
 
 ---
 
-### 3. Pagination Configuration (`PageableConfiguration` & `ValidatingPageableResolver`)
-Registers `ValidatingPageableResolver` as the primary Spring MVC argument resolver:
+### 3. Pagination Configuration
+Registers `ValidatingPageableResolver` as the primary Spring MVC argument resolver via `PageableConfiguration`:
 * **`setOneIndexedParameters(true)`**: Informs Spring Data that HTTP query parameters are 1-based (`?page=1` maps to internal 0-based page index `0`).
 * **`MethodParameter`**: Spring MVC metadata object representing the controller endpoint argument. Used by `supportsParameter(MethodParameter)` to identify `Pageable` parameters and by `resolveArgument(MethodParameter, ...)` to perform reflection-based argument binding.
 * **Dynamic Parameter Lookup**: Uses `getPageParameterName()` (`"page"`) and `getSizeParameterName()` (`"size"`) to extract query parameters dynamically according to Spring Data conventions.
