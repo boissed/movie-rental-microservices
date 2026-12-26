@@ -5,7 +5,7 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 
 ---
 
-## 🛠️ Tech Stack & Key Dependencies
+## ️ Tech Stack & Key Dependencies
 
 * **Java 17** (Standard LTS)
 * **Spring Boot 3.x** (`spring-boot-starter-web`)
@@ -13,11 +13,11 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 * **jOOQ** (`spring-boot-starter-jooq`)
 * **SpringDoc OpenAPI** (`springdoc-openapi-starter-webmvc-ui:2.7.0`)
 * **Lombok**
-* **JSpecify** (`org.jspecify:jspecify:1.0.0`)
+* **JSpecify** (`org.jspecify:jspecify:1.0.0` - standard Java null-safety annotations like `@NonNull`)
 
 ---
 
-## 🌟 Features & Architectural Capabilities
+##  Features & Architectural Capabilities
 
 * **Plug-and-Play Auto-Configuration**: Services automatically load `JooqConfig`, `PageableConfiguration`, and `OpenApiConfiguration` without needing extra `@Import` or `@ComponentScan` annotations on their `@SpringBootApplication` class.
 * **1-Based Pagination & Fail-Fast Validation**:
@@ -31,7 +31,7 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 
 ---
 
-## 🏗️ Architecture & Consuming Services Matrix
+## ️ Architecture & Consuming Services Matrix
 
 ```
                       ┌────────────────────────────────────────────────────────┐
@@ -85,8 +85,13 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 ## ⚙️ Core Configuration Modules
 
 ### 1. jOOQ Configuration (`JooqConfig`)
-Centralizes standard jOOQ settings (`org.jooq.conf.Settings`) for relational database microservices (`film-service`, `rental-service`, `customer-service`). It is annotated with `@ConditionalOnClass(Settings.class)` and `@ConditionalOnMissingBean` so non-database services (like `notification-service`) safely ignore it, while still allowing individual services to override it if needed.
+Centralizes standard jOOQ settings (`org.jooq.conf.Settings`) for relational database microservices (`film-service`, `rental-service`, `customer-service`). 
 
+Inside `common-config`, `JooqConfig` uses Spring condition annotations:
+* `@ConditionalOnClass(Settings.class)`: Automatically activates when jOOQ is present on a service's classpath and safely skips activation for services without jOOQ.
+* `@ConditionalOnMissingBean`: Provides the default bean while allowing any microservice to supply its own custom `Settings` bean if needed.
+
+**Configured Settings:**
 * **Record Mapping (`withMapRecordComponentParameterNames(true)`)**: 
   * Allows jOOQ to automatically map SQL query projections directly into Java 17 immutable `record` DTOs by matching column names to record constructor parameters without reflection boilerplate.
 * **Schema Agnostic (`withRenderSchema(false)`)**: 
@@ -111,12 +116,12 @@ Standardizes interactive API documentation dynamically via SpringDoc OpenAPI:
 ### 3. Pagination Configuration
 Registers `ValidatingPageableResolver` as the primary Spring MVC argument resolver via `PageableConfiguration`:
 * **`setOneIndexedParameters(true)`**: Informs Spring Data that HTTP query parameters are 1-based (`?page=1` maps to internal 0-based page index `0`).
-* **`MethodParameter`**: Spring MVC metadata object representing the controller endpoint argument. Used by `supportsParameter(MethodParameter)` to identify `Pageable` parameters and by `resolveArgument(MethodParameter, ...)` to perform reflection-based argument binding.
+* **`MethodParameter`**: Spring MVC metadata object representing a controller method argument (e.g., `Pageable pageable`). `ValidatingPageableResolver` inspects this metadata to identify `Pageable` parameters and automatically binds the validated query values (`page`, `size`, `sort`) into the controller method.
 * **Dynamic Parameter Lookup**: Uses `getPageParameterName()` (`"page"`) and `getSizeParameterName()` (`"size"`) to extract query parameters dynamically according to Spring Data conventions.
 
 ---
 
-## 🔍 Deep Dive: 1-Indexed Pagination & Argument Resolution
+##  Deep Dive: 1-Indexed Pagination & Argument Resolution
 
 All microservices in this architecture expose 1-indexed pagination (`page=1` is the first page) while underlying relational databases (MariaDB `OFFSET`) and list slices require 0-based offsets.
 
@@ -208,11 +213,26 @@ HTTP Request: GET /api/rentals/customer/1?page=0
 
 ---
 
-## ⚙️ Configuration Properties & Startup Validation
+## ⚙️ Configuration Properties & Startup Lifecycle
 
-The `PaginationProperties` class (`@ConfigurationProperties(prefix = "app.pagination")`) binds and validates settings at application startup:
+Pagination and OpenAPI properties are loaded and validated when the Spring Boot application boots:
 
-### 1. Default Configuration Properties
+```
+[ application.properties ] ➔ Binds to PaginationProperties (@ConfigurationProperties)
+                                      │
+                                      ▼
+                        [ @PostConstruct validate() ]
+      - Ensures minPageSize >= 1
+      - Ensures maxPageSize >= minPageSize
+      - Ensures defaultPageSize is within [minPageSize, maxPageSize]
+      (If invalid: throws IllegalArgumentException & halts startup immediately)
+                                      │
+                                      ▼
+                      [ Injected into PageableConfiguration ]
+      Configures fallback defaults and limits for ValidatingPageableResolver
+```
+
+### Complete Property Reference
 
 | Property | Type | Default Value | Description |
 |---|---|---|---|
@@ -225,17 +245,9 @@ The `PaginationProperties` class (`@ConfigurationProperties(prefix = "app.pagina
 | `app.openapi.version` | `String` | `1.0` | OpenAPI API version |
 | `app.openapi.description` | `String` | `RESTful API Documentation` | OpenAPI API description |
 
-### 2. Startup Fail-Fast Validation (`@PostConstruct`)
-Immediately after Spring Boot binds properties into `PaginationProperties`, its `@PostConstruct public void validate()` method executes:
-* Validates `minPageSize >= 1`.
-* Validates `maxPageSize >= minPageSize`.
-* Validates that `defaultPageSize` is strictly within `[minPageSize, maxPageSize]`.
-
-**If any configuration is invalid** (e.g., `default-page-size=200` while `max-page-size=100`), an `IllegalArgumentException` is thrown and **Spring Boot application startup aborts immediately**.
-
 ---
 
-## 📦 Consuming Microservices Setup & Examples
+##  Consuming Microservices Setup & Examples
 
 ### 1. Add Dependency to Microservice `pom.xml`
 
@@ -324,7 +336,7 @@ app.pagination.default-sort-direction=DESC
 
 ---
 
-## 🧪 Test Suite & Verification
+##  Test Suite & Verification
 
 The unit test suite validates argument resolution and boot-time configuration integrity:
 
@@ -333,7 +345,7 @@ The unit test suite validates argument resolution and boot-time configuration in
 
 ---
 
-## 🔨 Building and Running Tests
+##  Building and Running Tests
 
 To compile the library, execute all unit tests, and install the artifact into your local Maven cache (`~/.m2/repository`):
 
