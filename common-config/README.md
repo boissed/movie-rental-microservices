@@ -19,7 +19,7 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 
 ## 🌟 Features & Architectural Capabilities
 
-* **Plug-and-Play Auto-Configuration**: Adding `common-config` to a service's `pom.xml` automatically activates all shared configurations—no manual `@Import` or `@ComponentScan` annotations needed in consuming services.
+* **Plug-and-Play Auto-Configuration**: Services automatically load `JooqConfig`, `PageableConfiguration`, and `OpenApiConfiguration` without needing extra `@Import` or `@ComponentScan` annotations on their `@SpringBootApplication` class.
 * **1-Based Pagination & Fail-Fast Validation**:
   * Enforces natural 1-indexed pagination (`?page=1` instead of `0`) across all paginated REST endpoints.
   * Validates boundary rules (`page >= 1`, `minPageSize <= size <= maxPageSize`, non-numeric handling) with informative `400 Bad Request` messages before controller execution.
@@ -85,10 +85,19 @@ A shared, plug-and-play Java auto-configuration library providing standardized 1
 ## ⚙️ Core Configuration Modules
 
 ### 1. jOOQ Configuration (`JooqConfig`)
-Centralizes standard jOOQ settings (`org.jooq.conf.Settings`) for relational database microservices:
-* **Record Mapping (`withMapRecordComponentParameterNames`)**: Maps SQL columns directly into Java 17 immutable record constructor fields by matching parameter names.
-* **Schema Agnostic (`withRenderSchema(false)`)**: Removes hardcoded database schema names from generated SQL so services work across different database names or test containers.
-* **Performance & Logging**: Prints executed SQL queries to the console for easy debugging, and turns off automatic version-locking checks to keep database updates fast and direct.
+Centralizes standard jOOQ settings (`org.jooq.conf.Settings`) for relational database microservices (`film-service`, `rental-service`, `customer-service`). It is annotated with `@ConditionalOnClass(Settings.class)` and `@ConditionalOnMissingBean` so non-database services (like `notification-service`) safely ignore it, while still allowing individual services to override it if needed.
+
+* **Record Mapping (`withMapRecordComponentParameterNames(true)`)**: 
+  * Allows jOOQ to automatically map SQL query projections directly into Java 17 immutable `record` DTOs by matching column names to record constructor parameters without reflection boilerplate.
+* **Schema Agnostic (`withRenderSchema(false)`)**: 
+  * Instructs jOOQ to omit database schema names (e.g. `film_db.`, `rental_db.`) from generated SQL queries (rendering `SELECT * FROM film` instead of `SELECT * FROM film_db.film`).
+  * **Why this matters**: Keeps SQL queries portable across local development schemas, isolated Docker test containers, CI/CD pipelines, and cloud database environments without hardcoding schema names in the code.
+* **Optimistic Locking Disabled (`withExecuteWithOptimisticLocking(false)`)**:
+  * Tells jOOQ not to expect or enforce automatic version-checking columns (e.g., `version` or `last_updated_at` timestamps) during record updates.
+  * **Why this matters**: Our database tables use standard relational schema designs without dedicated concurrency version columns. Disabling this setting ensures jOOQ executes clean, direct SQL `UPDATE` statements without throwing missing-version exceptions. This is the intended setting for both development and production.
+* **Execution Logging (`withExecuteLogging(true)`)**:
+  * Enables jOOQ's query execution listener to forward executed SQL statements and bind variables to SLF4J/Logback.
+  * In local development, developers can see full SQL queries by setting logging levels to `DEBUG`. In production, query verbosity is cleanly controlled via standard Spring Boot log level configuration (`logging.level.org.jooq=WARN`).
 
 ---
 
