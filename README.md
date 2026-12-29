@@ -26,8 +26,11 @@ This project simulates a modern, cloud-ready movie rental platform partitioned i
   > 🔒 **Security Scope Note**: To focus on core microservices patterns and distributed data flows, the gateway provides built-in bootstrap authentication (`admin` with `ROLE_ADMIN`). All downstream microservice routes require a valid JWT token, while public access is strictly limited to `/api/auth/login`, `/actuator/health`, and `/actuator/info`.
 * **Shared Auto-Configuration (`common-config`)**: Standardized 1-based indexed REST pagination, startup boundary validation (`@PostConstruct`), SpringDoc OpenAPI customization, and optimized jOOQ settings are encapsulated in a reusable, plug-and-play auto-configuration library.
 
+---
+
 ## 🏛️ System Architecture & Inter-Service Flow
 
+<pre>
                                   +------------------------------------+
                                   |     Client (Browser / Postman)     |
                                   +-----------------+------------------+
@@ -43,13 +46,13 @@ This project simulates a modern, cloud-ready movie rental platform partitioned i
                                                     |
                      +------------------------------+------------------------------+
                      | Mutates request with forwarded identity headers:            |
-                     |   X-User-Subject: <username>                                |
+                     |   X-User-Subject: &lt;username&gt;                                |
                      |   X-User-Roles: ROLE_ADMIN                                  |
                      |                                                             |
                      | 2. Routed HTTP Request (Forwarded Headers)                  |
                      v                                                             v
        +----------------------------+                                +----------------------------+
-       |    film-service (:8081)    |<--------------+                |  customer-service (:8083)  |
+       |    film-service (:8081)    |&lt;--------------+                |  customer-service (:8083)  |
        |  • Catalog & Actor Search  |               |                |  • Profiles & Registration |
        |  • MariaDB: film_db        |               |                |  • MariaDB: customer_db    |
        +----------------------------+               |                +--------------+-------------+
@@ -59,7 +62,7 @@ This project simulates a modern, cloud-ready movie rental platform partitioned i
                                                     | /api/films/{id}               | (RestClient)
                                                     | (RestClient)                  v
                                        +------------+---------------+  Active Rentals
-                                       |   rental-service (:8082)   |<--------------+
+                                       |   rental-service (:8082)   |&lt;--------------+
                                        |  • Rental Lifecycle        |
                                        |  • MariaDB: rental_db      |
                                        +--------------+-------------+
@@ -84,6 +87,7 @@ This project simulates a modern, cloud-ready movie rental platform partitioned i
                                        |  • In-Memory Deque Store   |
                                        |  • GET /api/notifications  |
                                        +----------------------------+
+</pre>
 
 ---
 
@@ -98,10 +102,12 @@ This project simulates a modern, cloud-ready movie rental platform partitioned i
 | [**`notification-service`**](./notification-service/README.md) | `8084` | HTTP / Spring MVC + AMQP | In-Memory (`ConcurrentLinkedDeque`) | `/api/notifications/**` | RabbitMQ event consumer, simulated email dispatcher, queryable notification store. |
 | [**`common-config`**](./common-config/README.md) | *N/A* | Java Shared Library | Classpath Auto-Configuration | *N/A (Shared Library)* | Shared 1-based pagination resolver, fail-fast `@PostConstruct`, jOOQ & OpenAPI beans. |
 
+---
 
 ## 📁 Module Quick-Reference Index
 
 Below is the directory index of all 6 modules within the multi-module project. Each module is independently documented with dedicated architectural guides, API specifications, and test instructions:
+
 | Module Directory | Type | Port | Database / State | Key Responsibilities | Detailed Documentation |
 | :--- | :--- | :---: | :--- | :--- | :---: |
 | [`api-gateway`](./api-gateway) | Spring Cloud Gateway (WebFlux) | `8080` | Stateless (In-Memory Auth) | Edge reverse proxy, JWT Bearer verification (`order = -100`), identity header propagation (`X-User-Subject`, `X-User-Roles`), Actuator route management. | [**Read API Gateway Guide ➔**](./api-gateway/README.md) |
@@ -111,6 +117,7 @@ Below is the directory index of all 6 modules within the multi-module project. E
 | [`notification-service`](./notification-service) | Event Consumer Service (Spring MVC) | `8084` | In-Memory (`ConcurrentLinkedDeque`) | Consumes `rental.created` and `rental.returned` events from RabbitMQ, formats simulated email logs without runtime HTTP calls, serves paginated notification history. | [**Read Notification Service Guide ➔**](./notification-service/README.md) |
 | [`common-config`](./common-config) | Shared Auto-Configuration Library | *N/A* | Library (No Port) | Auto-configures `ValidatingPageableResolver` (1-based pagination), fail-fast startup property validator (`@PostConstruct`), SpringDoc OpenAPI customizers, and jOOQ settings. | [**Read Common Config Guide ➔**](./common-config/README.md) |
 
+---
 
 ## 💡 Key Architectural Highlights & Engineering Patterns
 
@@ -140,7 +147,7 @@ Below is the directory index of all 6 modules within the multi-module project. E
 * **Optimized jOOQ Configuration**: Preconfigures immutable Java Record mapping and schema-omitted SQL rendering, while conditionally backing off for non-relational services (`notification-service`).
 * **Strict Classpath Isolation**: Excluded from `api-gateway` to prevent classpath contamination between the reactive WebFlux gateway and downstream Servlet/MVC microservices.
 
-
+---
 
 ## 🚀 Step-by-Step Local Startup Guide
 
@@ -220,6 +227,8 @@ Open a separate terminal tab for each service and execute:
 * Tab 3 (`rental-service`): `cd rental-service && mvn spring-boot:run`
 * Tab 4 (`notification-service`): `cd notification-service && mvn spring-boot:run`
 * Tab 5 (`api-gateway`): `cd api-gateway && mvn spring-boot:run`
+
+---
 
 ## 🧪 Testing, Verification & API Exploration
 
@@ -306,44 +315,74 @@ Each microservice exposes interactive Swagger UI documentation and OpenAPI speci
 | **`notification-service`** | `8084` | [http://localhost:8084/swagger-ui.html](http://localhost:8084/swagger-ui.html) | [http://localhost:8084/v3/api-docs](http://localhost:8084/v3/api-docs) |
 | **`api-gateway` Actuator** | `8080` | *N/A (Actuator Endpoints)* | [http://localhost:8080/actuator/gateway/routes](http://localhost:8080/actuator/gateway/routes) |
 
+---
 
-## 🗺️ Future Enhancements & Developer Experience Roadmap
+## 🗺️ Future Enhancements & Roadmap
 
-While the current architecture successfully showcases modern distributed microservices fundamentals (Database-per-Service, Event-Driven Messaging, Type-Safe SQL, and Edge Gateway Routing), the following architectural and developer experience enhancements are planned:
+The current architecture establishes solid microservices fundamentals (Database-per-Service, Event-Driven Messaging, Type-Safe SQL, and Edge Gateway Security). The roadmap below is categorized by implementation priority and outlines specific engineering use cases:
 
 ---
 
-### 1. Developer Ergonomics & Orchestration
+### 🟢 Phase 1: Near-Term Enhancements (Developer Ergonomics & Immediate Value)
 
-* **Multi-Container `docker-compose.yml` Orchestration**:
-  * *Why it is better*: Replaces the manual startup of individual microservices in IntelliJ with a single command (`docker compose up --build`).
-  * *Capabilities*: Automatically orchestrates all 5 Spring Boot container images, RabbitMQ, and MariaDB instances with container health checks, automated startup dependencies (`depends_on`), and private Docker network bridge isolation.
-* **IntelliJ Compound Run Configurations / Services Dashboard**:
-  * *Why it is better*: Allows local developers to boot all 5 services simultaneously with one click in IntelliJ IDEA without repetitive Maven goal execution.
-* **Containerized MariaDB Test Profiles**:
-  * *Why it is better*: Eliminates local native MariaDB installation requirements for new developers and enables automated ephemeral database spin-up during CI/CD test runs using Testcontainers.
+#### 1. Developer Tooling & Local Orchestration
+* **Multi-Container `docker-compose.yml`**:
+  * *Use Case*: **End-to-End System Testing & Demos**. Spins up all 5 Spring Boot services, MariaDB, and RabbitMQ in background containers with a single command (`docker compose up --build`). Best when testing full system integration without opening multiple IDE tabs.
+* **IntelliJ Compound Run Configurations**:
+  * *Use Case*: **Active Development & In-Depth Debugging**. An IDE run configuration that launches all 5 Spring Boot services in IntelliJ simultaneously. Best when you need to place breakpoints, inspect variables, and hot-reload Java code during feature development (requires Docker Desktop & RabbitMQ running beforehand).
+* **Containerized MariaDB Test Profiles (Testcontainers)**:
+  * *Use Case*: **Zero-Dependency CI/CD & Automated Testing**. Spins up ephemeral, disposable MariaDB Docker containers solely during `mvn test` execution. Unlike the persistent MariaDB in Docker Compose, test containers are automatically discarded when tests finish, ensuring clean, isolated test runs on any machine.
 
 ---
 
-### 2. Security & Identity Architecture (Option 2 Evolution)
+### 🟡 Phase 2: Medium-Term Architectural Evolutions (Identity & Security)
 
-* **Dedicated `auth-service` & Schema Isolation**:
-  * Extract authentication out of `api-gateway` into an independent microservice backed by its own dedicated credentials database (`users`, `roles`, `password_hash`).
-* **Decoupled Auth Identity vs Customer Domain**:
-  * `auth-service` manages credentials (`auth_user_id`, `email`, `password_hash`, `roles`, `is_active`).
-  * `customer-service` manages customer business profiles (`customer_id`, `auth_user_id`, address hierarchy, rental history).
-* **Spring Security & OAuth2 Resource Server**:
-  * Migrate from the lightweight custom `GlobalFilter` to **Reactive Spring Security** (`SecurityWebFilterChain`) with standardized OAuth2 / OIDC JWT decoding.
+#### 2. Dedicated Authentication & Identity Decoupling (Option 2 Architecture)
+* **Dedicated `auth-service` (or Standalone Keycloak IAM)**:
+  * *Use Case*: Extract credentials management out of `api-gateway`. Can be implemented either as an in-house Spring Boot `auth-service` (using Spring Authorization Server) or via an external IAM (Keycloak) backed by a dedicated credentials schema (`users`, `roles`, `password_hash`).
+* **Decoupled Auth Identity vs. Customer Domain**:
+  * *Use Case*: Clean separation of concerns where identity/credentials (`auth_user_id`, `email`, `password_hash`, `roles`) remain strictly segregated from business customer profiles (`customer_id`, `auth_user_id`, address hierarchy, rental history) in `customer-service`.
 * **Distributed Token Revocation (Redis Blocklist)**:
-  * Introduce a Redis-backed token revocation blocklist to invalidate JWT tokens immediately upon logout prior to natural expiration.
+  * *Use Case*: **Server-Side Token Invalidation**. While client-side logout drops the token locally, adding a Redis blocklist allows the Gateway to reject compromised or logged-out tokens immediately prior to natural expiration.
+
+#### Target Identity & Gateway Authentication Flow:
+
+<pre>
+[ 1. Login Request Flow ]
+  Client (Postman / Web UI)
+      ├──▶ POST http://localhost:8080/api/auth/login
+      ▼
+  [ API GATEWAY :8080 ] (Public Route - Bypasses JWT Inspection)
+      ├──▶ Forwards Login Request
+      ▼
+  [ auth-service / Keycloak :8085 ]
+      ├──▶ Verifies credentials in auth_db
+      ├──▶ Generates signed HMAC/RSA JWT Bearer Token
+      ▼
+  Client receives: { "token": "eyJhbGciOiJIUzI1Ni..." }
+
+[ 2. Protected Microservice Request Flow ]
+  Client (Sends: Authorization: Bearer &lt;TOKEN&gt;)
+      ├──▶ GET http://localhost:8080/api/films
+      ▼
+  [ API GATEWAY :8080 ]
+      ├──▶ Validates JWT signature (OAuth2 Resource Server)
+      ├──▶ Injects: X-User-Subject: admin
+      ├──▶ Injects: X-User-Roles: ROLE_ADMIN
+      ▼
+  [ film-service :8081 ] (Receives routed request with user identity)
+</pre>
 
 ---
 
-### 3. Distributed Resilience & Observability
+### 🔵 Phase 3: Long-Term Enterprise Scalability (Resilience & Observability)
 
-* **Circuit Breaking & Rate Limiting**:
-  * Integrate Resilience4j circuit breakers and Redis-backed `RequestRateLimiter` filters in `api-gateway` to prevent cascading downstream outages.
-* **Distributed Tracing & Metrics**:
-  * Add Micrometer Tracing with OpenTelemetry / Zipkin and Prometheus/Grafana dashboards for distributed correlation ID propagation (`traceId`, `spanId`) across HTTP calls and RabbitMQ message flows.
+#### 3. Distributed Resilience & Fault Tolerance
+* **Circuit Breakers & Rate Limiting (Resilience4j)**:
+  * *Use Case*: **Fault Isolation & Anti-Spam Protection**. Protects `api-gateway` from traffic spikes via rate limiting and trips circuit breakers when a downstream service is unresponsive, returning fast, graceful fallbacks instead of letting connection pools freeze.
 * **Dead Letter Queue (DLQ)**:
-  * Configure Dead Letter Exchanges and Queues in RabbitMQ to inspect, retry, or alert on unprocessable event messages.
+  * *Use Case*: **Handling Poison Pills & Malformed Messages**. When an unexpected error or corrupted payload causes a message to fail consumption repeatedly in `notification-service`, RabbitMQ routes it to a Dead Letter Exchange (`notification.rental.dlq`) for safe developer inspection without blocking the main event queue or crashing consumers.
+
+#### 4. Distributed Observability
+* **Distributed Tracing (OpenTelemetry & Micrometer)**:
+  * *Use Case*: **Cross-Service Latency & Error Diagnosis**. Injects a shared correlation ID header (`traceId`) across HTTP REST calls and RabbitMQ event headers, allowing developers to trace the exact path and timing of a single user request across all 5 services in centralized dashboards.
