@@ -14,7 +14,7 @@ An enterprise-grade, distributed movie rental backend architected with **Spring 
 
 ---
 
-## 📌 Executive Architecture Overview
+##  Executive Architecture Overview
 
 This project simulates a modern, cloud-ready movie rental platform partitioned into autonomous microservices according to domain boundaries. It demonstrates production-level distributed system design principles:
 
@@ -23,12 +23,12 @@ This project simulates a modern, cloud-ready movie rental platform partitioned i
 * **Resilient Event-Driven Messaging ("Fat Events")**: Asynchronous domain events (`rental.created`, `rental.returned`) are published to **RabbitMQ** as self-contained, enriched payloads (containing `customerEmail`, `filmTitle`, identifiers). When `notification-service` consumes these events, it formats simulated customer emails with zero runtime HTTP calls back to other services.
 * **Transactional Event Decoupling (`AFTER_COMMIT`)**: Database transactions are protected from message broker downtime using Spring's `@TransactionalEventListener(phase = AFTER_COMMIT)`. Messages are dispatched to RabbitMQ only after the MariaDB transaction commits successfully, preventing phantom notifications if database operations roll back.
 * **Edge Security & Context Propagation**: A centralized **Spring Cloud Gateway** (`:8080`) built on Spring WebFlux handles reverse proxy routing, validates HMAC-SHA256 JWT Bearer tokens statelessly at the edge (`order = -100`), and forwards decoded identity headers (`X-User-Subject`, `X-User-Roles`) downstream.
-  > 🔒 **Security Scope Note**: To focus on core microservices patterns and distributed data flows, the gateway provides built-in bootstrap authentication (`admin` with `ROLE_ADMIN`). All downstream microservice routes require a valid JWT token, while public access is strictly limited to `/api/auth/login`, `/actuator/health`, and `/actuator/info`.
+  >  **Security Scope Note**: To focus on core microservices patterns and distributed data flows, the gateway provides built-in bootstrap authentication (`admin` with `ROLE_ADMIN`). All downstream microservice routes require a valid JWT token, while public access is strictly limited to `/api/auth/login`, `/actuator/health`, and `/actuator/info`.
 * **Shared Auto-Configuration (`common-config`)**: Standardized 1-based indexed REST pagination, startup boundary validation (`@PostConstruct`), SpringDoc OpenAPI customization, and optimized jOOQ settings are encapsulated in a reusable, plug-and-play auto-configuration library.
 
 ---
 
-## 🏛️ System Architecture & Inter-Service Flow
+## ️ System Architecture & Inter-Service Flow
 
 <pre>
                                   +------------------------------------+
@@ -91,35 +91,20 @@ This project simulates a modern, cloud-ready movie rental platform partitioned i
 
 ---
 
-## 🌐 Service Communication & Port Matrix
+##  Module Quick-Reference & Service Communication Matrix
 
-| Service | Port | Protocol / Type | Storage / Broker | Key Route / Predicate | Description |
-| :--- | :---: | :--- | :--- | :--- | :--- |
-| [**`api-gateway`**](./api-gateway/README.md) | `8080` | HTTP / Reactive WebFlux | In-memory token validation | `/api/auth/**`, Actuator | Edge reverse proxy, JWT authentication, identity header propagation. |
-| [**`film-service`**](./film-service/README.md) | `8081` | HTTP / Spring MVC | MariaDB (`film_db`) + jOOQ | `/api/films/**`, `/api/actors/**` | Film catalog, actor filmography, title search, 1-based pagination. |
-| [**`rental-service`**](./rental-service/README.md) | `8082` | HTTP / Spring MVC + AMQP | MariaDB (`rental_db`) + jOOQ | `/api/rentals/**` | Rental transactions, inventory availability, returns, RabbitMQ event producer. |
-| [**`customer-service`**](./customer-service/README.md) | `8083` | HTTP / Spring MVC | MariaDB (`customer_db`) + jOOQ | `/api/customers/**` | Customer profiles, address mapping, inter-service active rental queries. |
-| [**`notification-service`**](./notification-service/README.md) | `8084` | HTTP / Spring MVC + AMQP | In-Memory (`ConcurrentLinkedDeque`) | `/api/notifications/**` | RabbitMQ event consumer, simulated email dispatcher, queryable notification store. |
-| [**`common-config`**](./common-config/README.md) | *N/A* | Java Shared Library | Classpath Auto-Configuration | *N/A (Shared Library)* | Shared 1-based pagination resolver, fail-fast `@PostConstruct`, jOOQ & OpenAPI beans. |
-
----
-
-## 📁 Module Quick-Reference Index
-
-Below is the directory index of all 6 modules within the multi-module project. Each module is independently documented with dedicated architectural guides, API specifications, and test instructions:
-
-| Module Directory | Type | Port | Database / State | Key Responsibilities | Detailed Documentation |
+| Module Directory | Type | Port | Database / Broker | Key Routes & Responsibilities | Detailed Documentation |
 | :--- | :--- | :---: | :--- | :--- | :---: |
-| [`api-gateway`](./api-gateway) | Spring Cloud Gateway (WebFlux) | `8080` | Stateless (In-Memory Auth) | Edge reverse proxy, JWT Bearer verification (`order = -100`), identity header propagation (`X-User-Subject`, `X-User-Roles`), Actuator route management. | [**Read API Gateway Guide ➔**](./api-gateway/README.md) |
-| [`film-service`](./film-service) | Domain Microservice (Spring MVC) | `8081` | MariaDB (`film_db`) | Film catalog browsing, actor filmographies, case-insensitive substring title search, 1-based pagination, Liquibase migrations, type-safe jOOQ queries. | [**Read Film Service Guide ➔**](./film-service/README.md) |
-| [`rental-service`](./rental-service) | Domain Microservice (Spring MVC) | `8082` | MariaDB (`rental_db`) | Rental lifecycle (rent, return), double-rental inventory validation, customer rental history, RabbitMQ "fat event" producer with `@TransactionalEventListener(AFTER_COMMIT)`. | [**Read Rental Service Guide ➔**](./rental-service/README.md) |
-| [`customer-service`](./customer-service) | Domain Microservice (Spring MVC) | `8083` | MariaDB (`customer_db`) | Customer profile management, registration, address hierarchy mapping (`country` ➔ `city` ➔ `address`), synchronous inter-service active rental lookups via `RestClient`. | [**Read Customer Service Guide ➔**](./customer-service/README.md) |
-| [`notification-service`](./notification-service) | Event Consumer Service (Spring MVC) | `8084` | In-Memory (`ConcurrentLinkedDeque`) | Consumes `rental.created` and `rental.returned` events from RabbitMQ, formats simulated email logs without runtime HTTP calls, serves paginated notification history. | [**Read Notification Service Guide ➔**](./notification-service/README.md) |
-| [`common-config`](./common-config) | Shared Auto-Configuration Library | *N/A* | Library (No Port) | Auto-configures `ValidatingPageableResolver` (1-based pagination), fail-fast startup property validator (`@PostConstruct`), SpringDoc OpenAPI customizers, and jOOQ settings. | [**Read Common Config Guide ➔**](./common-config/README.md) |
+| [`api-gateway`](./api-gateway) | Spring Cloud Gateway (WebFlux) | `8080` | Stateless (In-Memory Auth) | Edge reverse proxy, JWT Bearer verification (`order = -100`), identity header propagation (`X-User-Subject`, `X-User-Roles`), Actuator route inspection. | [**Read Guide ➔**](./api-gateway/README.md) |
+| [`film-service`](./film-service) | Domain Microservice (Spring MVC) | `8081` | MariaDB (`film_db`) + jOOQ | Film catalog browsing (`/api/films/**`), actor filmographies (`/api/actors/**`), substring title search, 1-based pagination, Liquibase migrations. | [**Read Guide ➔**](./film-service/README.md) |
+| [`rental-service`](./rental-service) | Domain Microservice (Spring MVC) | `8082` | MariaDB (`rental_db`) + jOOQ | Rental lifecycle transactions (`/api/rentals/**`), double-rental inventory validation, customer rental history, RabbitMQ "fat event" producer with `@TransactionalEventListener(AFTER_COMMIT)`. | [**Read Guide ➔**](./rental-service/README.md) |
+| [`customer-service`](./customer-service) | Domain Microservice (Spring MVC) | `8083` | MariaDB (`customer_db`) + jOOQ | Customer profiles & registration (`/api/customers/**`), address hierarchy mapping, synchronous active rental queries via `RestClient`. | [**Read Guide ➔**](./customer-service/README.md) |
+| [`notification-service`](./notification-service) | Event Consumer Service (Spring MVC) | `8084` | In-Memory (`ConcurrentLinkedDeque`) | RabbitMQ event consumer, logs simulated customer emails without runtime HTTP lookups, paginated notification history (`/api/notifications/**`). | [**Read Guide ➔**](./notification-service/README.md) |
+| [`common-config`](./common-config) | Auto-Configuration Library | *N/A* | Classpath Auto-Configuration | Auto-configures `ValidatingPageableResolver` (1-based pagination), fail-fast startup property validator (`@PostConstruct`), SpringDoc OpenAPI customizers, and jOOQ settings. | [**Read Guide ➔**](./common-config/README.md) |
 
 ---
 
-## 💡 Key Architectural Highlights & Engineering Patterns
+##  Key Architectural Highlights & Engineering Patterns
 
 ### 1. Database-per-Service Isolation & Compile-Time Type-Safe SQL (jOOQ)
 * **Zero Database Coupling**: `film-service`, `rental-service`, and `customer-service` maintain strict physical database autonomy with dedicated MariaDB schemas (`film_db`, `rental_db`, `customer_db`). Cross-database foreign keys and joins are strictly prohibited.
@@ -140,7 +125,7 @@ Below is the directory index of all 6 modules within the multi-module project. E
 * **Pragmatic Security Scope**: To emphasize distributed architectural design, authentication is bootstrapped with in-memory admin credentials (`admin` / `adminpassword`) via `/api/auth/login`. Whitelisted paths are limited to `/api/auth/login`, `/actuator/health`, and `/actuator/info`.
 
 ### 4. Shared Auto-Configuration Library (`common-config`)
-* **Plug-and-Play Standardization**: Consuming microservices include `common-config` to automatically inherit shared behavior without `@Import` or `@ComponentScan` boilerplate.
+* **Plug-and-Play Standardization**: Consuming microservices include `common-config` to automatically inherit shared behavior via Spring Boot's `AutoConfiguration.imports` mechanism without `@Import` or `@ComponentScan` boilerplate.
 * **Natural 1-Based REST Pagination**: Translates external 1-based page queries (`?page=1`) transparently into internal 0-based Spring Data `Pageable` instances for SQL (`LIMIT / OFFSET`) and in-memory list operations. Rejects invalid boundaries (`page < 1`, sizes outside configured limits) with informative `400 Bad Request` responses before controllers execute.
 * **Fail-Fast Startup Validation (`@PostConstruct`)**: Validates pagination property bounds during Spring Boot application boot, terminating startup immediately if invalid configurations are detected.
 * **Dynamic OpenAPI / Swagger UI Customizers**: Automatically synchronizes Swagger UI documentation with active 1-based pagination parameter descriptions, minimum limits, and metadata across all services.
@@ -149,7 +134,7 @@ Below is the directory index of all 6 modules within the multi-module project. E
 
 ---
 
-## 🚀 Step-by-Step Local Startup Guide
+##  Step-by-Step Local Startup Guide
 
 Follow this guide to launch the entire microservices ecosystem locally.
 
@@ -165,7 +150,7 @@ Ensure the following tools are installed and operational on your local machine:
   * `film_db`
   * `rental_db`
   * `customer_db`
-  > 💡 *Note: Liquibase will automatically create all tables and apply initial seed data when each microservice boots.*
+  >  *Note: Liquibase will automatically create all tables and apply initial seed data when each microservice boots.*
 
 ---
 
@@ -230,7 +215,7 @@ Open a separate terminal tab for each service and execute:
 
 ---
 
-## 🧪 Testing, Verification & API Exploration
+##  Testing, Verification & API Exploration
 
 ### 1. Running Automated Test Suites
 
@@ -317,17 +302,17 @@ Each microservice exposes interactive Swagger UI documentation and OpenAPI speci
 
 ---
 
-## 🗺️ Future Enhancements & Roadmap
+## ️ Future Enhancements & Roadmap
 
 The current architecture establishes solid microservices fundamentals (Database-per-Service, Event-Driven Messaging, Type-Safe SQL, and Edge Gateway Security). The roadmap below is categorized by implementation priority and outlines specific engineering use cases:
 
 ---
 
-### 🟢 Phase 1: Near-Term Enhancements (Developer Ergonomics & Immediate Value)
+###  Phase 1: Near-Term Enhancements (Developer Ergonomics & Immediate Value)
 
 #### 1. Developer Tooling & Local Orchestration
 * **Multi-Container `docker-compose.yml`**:
-  * *Use Case*: **End-to-End System Testing & Demos**. Spins up all 5 Spring Boot services, MariaDB, and RabbitMQ in background containers with a single command (`docker compose up --build`). Best when testing full system integration without opening multiple IDE tabs.
+  * *Use Case*: **End-to-End System Testing & Demos**. Spins up all 5 Spring Boot services, MariaDB, and RabbitMQ in background containers with a single command (`docker compose up --build`), without needing to launch and manage 5 separate application processes individually in IntelliJ.
 * **IntelliJ Compound Run Configurations**:
   * *Use Case*: **Active Development & In-Depth Debugging**. An IDE run configuration that launches all 5 Spring Boot services in IntelliJ simultaneously. Best when you need to place breakpoints, inspect variables, and hot-reload Java code during feature development (requires Docker Desktop & RabbitMQ running beforehand).
 * **Containerized MariaDB Test Profiles (Testcontainers)**:
@@ -335,7 +320,7 @@ The current architecture establishes solid microservices fundamentals (Database-
 
 ---
 
-### 🟡 Phase 2: Medium-Term Architectural Evolutions (Identity & Security)
+###  Phase 2: Medium-Term Architectural Evolutions (Identity & Security)
 
 #### 2. Dedicated Authentication & Identity Decoupling (Option 2 Architecture)
 * **Dedicated `auth-service` (or Standalone Keycloak IAM)**:
@@ -375,7 +360,7 @@ The current architecture establishes solid microservices fundamentals (Database-
 
 ---
 
-### 🔵 Phase 3: Long-Term Enterprise Scalability (Resilience & Observability)
+###  Phase 3: Long-Term Enterprise Scalability (Resilience & Observability)
 
 #### 3. Distributed Resilience & Fault Tolerance
 * **Circuit Breakers & Rate Limiting (Resilience4j)**:
