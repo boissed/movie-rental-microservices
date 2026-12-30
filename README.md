@@ -14,7 +14,7 @@ An enterprise-grade, distributed movie rental backend architected with **Spring 
 
 ---
 
-##  Executive Architecture Overview
+## 🏛️ Executive Architecture Overview
 
 This project simulates a modern, cloud-ready movie rental platform partitioned into autonomous microservices according to domain boundaries. It demonstrates production-level distributed system design principles:
 
@@ -23,12 +23,12 @@ This project simulates a modern, cloud-ready movie rental platform partitioned i
 * **Resilient Event-Driven Messaging ("Fat Events")**: Asynchronous domain events (`rental.created`, `rental.returned`) are published to **RabbitMQ** as self-contained, enriched payloads (containing `customerEmail`, `filmTitle`, identifiers). When `notification-service` consumes these events, it formats simulated customer emails with zero runtime HTTP calls back to other services.
 * **Transactional Event Decoupling (`AFTER_COMMIT`)**: Database transactions are protected from message broker downtime using Spring's `@TransactionalEventListener(phase = AFTER_COMMIT)`. Messages are dispatched to RabbitMQ only after the MariaDB transaction commits successfully, preventing phantom notifications if database operations roll back.
 * **Edge Security & Context Propagation**: A centralized **Spring Cloud Gateway** (`:8080`) built on Spring WebFlux handles reverse proxy routing, validates HMAC-SHA256 JWT Bearer tokens statelessly at the edge (`order = -100`), and forwards decoded identity headers (`X-User-Subject`, `X-User-Roles`) downstream.
-  >  **Security Scope Note**: To focus on core microservices patterns and distributed data flows, the gateway provides built-in bootstrap authentication (`admin` with `ROLE_ADMIN`). All downstream microservice routes require a valid JWT token, while public access is strictly limited to `/api/auth/login`, `/actuator/health`, and `/actuator/info`.
+  > 🔒 **Security Scope Note**: To focus on core microservices patterns and distributed data flows, the gateway provides built-in bootstrap authentication (`admin` with `ROLE_ADMIN`). All downstream microservice routes require a valid JWT token, while public access is strictly limited to `/api/auth/login`, `/actuator/health`, and `/actuator/info`.
 * **Shared Auto-Configuration (`common-config`)**: Standardized 1-based indexed REST pagination, startup boundary validation (`@PostConstruct`), SpringDoc OpenAPI customization, and optimized jOOQ settings are encapsulated in a reusable, plug-and-play auto-configuration library.
 
 ---
 
-## ️ System Architecture & Inter-Service Flow
+## 🗺️ System Architecture & Inter-Service Flow
 
 <pre>
                                   +------------------------------------+
@@ -91,7 +91,7 @@ This project simulates a modern, cloud-ready movie rental platform partitioned i
 
 ---
 
-##  Module Quick-Reference & Service Communication Matrix
+## 📦 Module Quick-Reference & Service Communication Matrix
 
 | Module Directory | Type | Port | Database / Broker | Key Routes & Responsibilities | Detailed Documentation |
 | :--- | :--- | :---: | :--- | :--- | :---: |
@@ -104,7 +104,7 @@ This project simulates a modern, cloud-ready movie rental platform partitioned i
 
 ---
 
-##  Key Architectural Highlights & Engineering Patterns
+## 💡 Key Architectural Highlights & Engineering Patterns
 
 ### 1. Database-per-Service Isolation & Compile-Time Type-Safe SQL (jOOQ)
 * **Zero Database Coupling**: `film-service`, `rental-service`, and `customer-service` maintain strict physical database autonomy with dedicated MariaDB schemas (`film_db`, `rental_db`, `customer_db`). Cross-database foreign keys and joins are strictly prohibited.
@@ -134,7 +134,7 @@ This project simulates a modern, cloud-ready movie rental platform partitioned i
 
 ---
 
-##  Step-by-Step Local Startup Guide
+## 🚀 Step-by-Step Local Startup Guide
 
 Follow this guide to launch the entire microservices ecosystem locally.
 
@@ -150,7 +150,34 @@ Ensure the following tools are installed and operational on your local machine:
   * `film_db`
   * `rental_db`
   * `customer_db`
-  >  *Note: Liquibase will automatically create all tables and apply initial seed data when each microservice boots.*
+  > 💡 *Note: Liquibase will automatically create all tables and apply initial seed data when each microservice boots.*
+
+#### Database Credentials Configuration (Optional / jOOQ Code Generation)
+Microservices read database connection settings at runtime from `application.properties` (or environment variables).
+
+For compile-time **jOOQ code generation** (`jooq-codegen-maven`), build credentials are parameterized via `${db.username}` and `${db.password}`. You can supply them either via your user-level Maven `~/.m2/settings.xml` or via CLI:
+
+* **Option A: `~/.m2/settings.xml` (Recommended)**:
+  ```xml
+  <settings>
+    <profiles>
+      <profile>
+        <id>local-db-dev</id>
+        <activation>
+          <activeByDefault>true</activeByDefault>
+        </activation>
+        <properties>
+          <db.username>local_username</db.username>
+          <db.password>local_password</db.password>
+        </properties>
+      </profile>
+    </profiles>
+  </settings>
+  ```
+* **Option B: CLI parameter when regenerating jOOQ models**:
+  ```bash
+  mvn jooq-codegen:generate -Ddb.username=local_username -Ddb.password="local_password"
+  ```
 
 ---
 
@@ -215,7 +242,7 @@ Open a separate terminal tab for each service and execute:
 
 ---
 
-##  Testing, Verification & API Exploration
+## 🧪 Testing, Verification & API Exploration
 
 ### 1. Running Automated Test Suites
 
@@ -302,13 +329,13 @@ Each microservice exposes interactive Swagger UI documentation and OpenAPI speci
 
 ---
 
-## ️ Future Enhancements & Roadmap
+## 🗺️ Future Enhancements & Roadmap
 
 The current architecture establishes solid microservices fundamentals (Database-per-Service, Event-Driven Messaging, Type-Safe SQL, and Edge Gateway Security). The roadmap below is categorized by implementation priority and outlines specific engineering use cases:
 
 ---
 
-###  Phase 1: Near-Term Enhancements (Developer Ergonomics & Immediate Value)
+### 🎯 Phase 1: Near-Term Enhancements (Developer Ergonomics & Immediate Value)
 
 #### 1. Developer Tooling & Local Orchestration
 * **Multi-Container `docker-compose.yml`**:
@@ -320,7 +347,7 @@ The current architecture establishes solid microservices fundamentals (Database-
 
 ---
 
-###  Phase 2: Medium-Term Architectural Evolutions (Identity & Security)
+### 🔒 Phase 2: Medium-Term Architectural Evolutions (Identity & Security)
 
 #### 2. Dedicated Authentication & Identity Decoupling (Option 2 Architecture)
 * **Dedicated `auth-service` (or Standalone Keycloak IAM)**:
@@ -360,7 +387,7 @@ The current architecture establishes solid microservices fundamentals (Database-
 
 ---
 
-###  Phase 3: Long-Term Enterprise Scalability (Resilience & Observability)
+### 📈 Phase 3: Long-Term Enterprise Scalability (Resilience & Observability)
 
 #### 3. Distributed Resilience & Fault Tolerance
 * **Circuit Breakers & Rate Limiting (Resilience4j)**:
