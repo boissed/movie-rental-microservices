@@ -398,3 +398,6 @@ The current architecture establishes solid microservices fundamentals (Database-
 #### 4. Distributed Observability
 * **Distributed Tracing (OpenTelemetry & Micrometer)**:
   * *Use Case*: **Cross-Service Latency & Error Diagnosis**. Injects a shared correlation ID header (`traceId`) across HTTP REST calls and RabbitMQ event headers, allowing developers to trace the exact path and timing of a single user request across all 5 services in centralized dashboards.
+
+---
+*Authored and maintained by Denis Boissé (2026).*
